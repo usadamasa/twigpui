@@ -105,7 +105,7 @@ CI では Coverage ジョブが同じものを step summary に貼る。**必須
 1. `scripts/coverage.sh` で全体を見て、低いファイルを 1 つ選ぶ
 2. `scripts/coverage.sh --gaps src/選んだファイル` で呼ばれていない関数を出す
 3. 上の表でどれに当たるか仕分ける
-4. 埋められるものを TDD で書く (`test-driven-development` スキル)。
+4. 埋められるものを TDD で書く (`dev-workflow:test-driven-development` スキル)。
    **先にテストを書いて落ちることを確かめる。** 通ってしまうテストは何も守らない
 5. `scripts/coverage.sh --gaps src/選んだファイル` をもう一度。テストを書いた
    ぶん測り直しが入り、狙った関数が一覧から消えていれば閉じている
