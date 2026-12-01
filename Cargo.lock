@@ -860,9 +860,9 @@ dependencies = [
 
 [[package]]
 name = "charmed-harmonica"
-version = "0.2.5"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f86f450e48532c8db2f2efc11ed46ce61b11bda6fb61848b1a4022d93838d53b"
+checksum = "b31fde7595e722293709403c49fa0ee238cab5d67f0f29f393b55183d65bfbcc"
 dependencies = [
  "libm",
 ]
