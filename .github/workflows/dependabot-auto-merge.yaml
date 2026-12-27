@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# 低リスクの Dependabot PR に auto-merge を予約する｡マージの関門は ruleset の必須チェック ci-status-check
+name: dependabot-auto-merge
+
+"on":
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - "**/Cargo.toml"
+      - Cargo.lock
+      - .github/workflows/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98  # v3.1.0
+        id: metadata
+
+      # 予約するのは semver の patch と minor｡ただし次の 2 つは手動のまま残す:
+      # - 0.x の crate の minor｡破壊的変更を含みうる (dependabot.yml が単独の PR に分けている)
+      # - charmed-harmonica｡patch でも画面の動きが変わりうるので､目で見て決める (Cargo.toml)
+      - name: Decide
+        id: decide
+        if: >-
+          !contains(steps.metadata.outputs.dependency-names, 'charmed-harmonica')
+          && (steps.metadata.outputs.update-type == 'version-update:semver-patch'
+          || (steps.metadata.outputs.update-type == 'version-update:semver-minor'
+          && !(steps.metadata.outputs.package-ecosystem == 'cargo'
+          && contains(steps.metadata.outputs.updated-dependencies-json, '"newVersion":"0.'))))
+        run: echo "eligible=true" >> "$GITHUB_OUTPUT"
+
+      # GITHUB_TOKEN でマージすると main への push で CI が起動せず､キャッシュが
+      # 作られないので､fine-grained PAT を使う｡secret は Dependabot secrets に置く
+      - name: Enable auto-merge
+        if: steps.decide.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --merge "$PR_URL"
