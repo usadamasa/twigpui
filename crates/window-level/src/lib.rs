@@ -1,6 +1,6 @@
 //! 開いている macOS の window を最前面に留めるかどうかだけを切り替える (#267)｡
 //!
-//! gpui-pre 0.3.5 には window を開いた後に level を動かす口が無い｡
+//! gpui 0.3.0 には window を開いた後に level を動かす口が無い｡
 //! `WindowKind` は `open_window` のときに決まるもので､しかも macOS の
 //! `WindowKind::Floating` は `NSPanel` で開くため
 //! `MacWindow::active_window` の class 判定から外れ､浮かせている間
@@ -74,7 +74,7 @@ pub fn set_floating(window: &impl HasWindowHandle, floating: bool) -> Result<(),
         return Err(Error::NotMainThread);
     }
     // SAFETY: `appkit.ns_view` は gpui がこの window のために持っている
-    // `NSView` へのポインタで (`gpui-pre-macos` の `MacWindow` が
+    // `NSView` へのポインタで (`gpui_platform_macos` の `MacWindow` が
     // `AppKitWindowHandle::new` に渡したもの)､`handle` が借りている
     // `&impl HasWindowHandle` が生きているあいだは解放されない｡
     // AppKit の型を触ってよい thread に居ることは直上で確かめてある｡

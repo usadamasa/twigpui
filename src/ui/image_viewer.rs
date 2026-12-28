@@ -121,12 +121,15 @@ pub(in crate::ui) fn open(
         // root は素の `ImageViewer` (#188)｡`gpui_component::Root` で包むのは
         // そのウィジェットを使うウィンドウだけで､ここは `img` と文字しか
         // 描かない｡
-        let opened = cx.open_window(options, |window, cx| {
+        let opened = cx.open_window(options, move |window, cx| {
             cx.new(|cx| ImageViewer::new(&timeline, photos, index, window, cx))
         });
-        if let Err(error) = opened {
-            log::error(&format!("could not open the image viewer: {error:#}"));
-        }
+        cx.spawn(async move |_| {
+            if let Err(error) = opened.await {
+                log::error(&format!("could not open the image viewer: {error:#}"));
+            }
+        })
+        .detach();
     });
 }
 
@@ -400,19 +403,36 @@ mod tests {
     }
 
     /// いま開いているウィンドウの数｡
+    ///
+    /// gpui 0.3.0 の `open_window` は `Task` を返すので､`open` の直後には
+    /// まだ window が無い｡数える前に待つ｡
     fn window_count(cx: &mut gpui::TestAppContext) -> usize {
+        cx.run_until_parked();
         cx.update(|cx| cx.windows().len())
     }
 
     /// 開いている viewer のウィンドウ｡timeline の root は
     /// `gpui_component::Root` なので､`downcast` で取り違えることは無い｡
+    ///
+    /// [`window_count`] と同じ理由で window が開くのを待つ｡ただし
+    /// `run_until_parked` では待たない: 原寸の取得 (#305) まで走り終えて
+    /// しまい､「開いた直後」を見るテストが "Loading…" を見られなくなる｡
+    /// task を 1 つずつ進め､window が現れたところで止める｡
     fn viewer_window(cx: &mut gpui::TestAppContext) -> gpui::WindowHandle<super::ImageViewer> {
-        cx.update(|cx| {
-            cx.windows()
-                .into_iter()
-                .find_map(|window| window.downcast::<super::ImageViewer>())
-        })
-        .expect("the viewer window has to be open")
+        loop {
+            let viewer = cx.update(|cx| {
+                cx.windows()
+                    .into_iter()
+                    .find_map(|window| window.downcast::<super::ImageViewer>())
+            });
+            if let Some(viewer) = viewer {
+                return viewer;
+            }
+            assert!(
+                cx.executor().tick(),
+                "the viewer window has to be open once every task has run"
+            );
+        }
     }
 
     /// viewer がいま見せている写真の位置｡

@@ -267,7 +267,7 @@ const TOGGLE_TRANSLUCENT: Shortcut = Shortcut {
 ///
 /// 鍵は Stickies の Floating Window (⌥⌘F) から借りた — [`TOGGLE_TRANSLUCENT`]
 /// と対で､同じメニューに同じ順で並ぶ｡`cmd-shift-f` (follow) とは
-/// 修飾キーが違う｡level を動かすのは `window-level` crate で､gpui-pre には
+/// 修飾キーが違う｡level を動かすのは `window-level` crate で､gpui には
 /// 開いた後に level を動かす口が無い｡
 const TOGGLE_FLOAT_ON_TOP: Shortcut = Shortcut {
     keystroke: "cmd-alt-f",

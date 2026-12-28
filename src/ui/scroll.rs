@@ -9,13 +9,13 @@
 //!
 //! # gpui が入力をどこまで運んでくるか (#175 の「先に確認すること」)
 //!
-//! gpui-pre 0.3.5 の `List` (#301 から timeline はこれ) は自分でホイールの
+//! gpui 0.3.0 の `List` (#301 から timeline はこれ) は自分でホイールの
 //! listener を張り､bubble phase で `delta.pixel_delta(px(20.))` を scroll
 //! top に足す (`elements/list.rs` の `paint`)｡滑らかにする段も､端で跳ねる
 //! 段も無い — その場で両端に clamp するので､端を越えた入力は黙って
 //! 捨てられる｡#301 より前の `Div` の `overflow_y_scroll` も同じ形だった｡
 //!
-//! macOS 側 (`platform/mac/events.rs`) は `hasPreciseScrollingDeltas` で
+//! macOS 側 (`gpui_platform_macos` の `events.rs`) は `hasPreciseScrollingDeltas` で
 //! 2 通りに分ける:
 //!
 //! - trackpad と Magic Mouse は `ScrollDelta::Pixels`｡OS がすでに加速を
@@ -483,7 +483,7 @@ impl TimelineView {
                 // 文脈で読む｡dispatch の時点で読むと root の text style に
                 // なる｡
                 let line_height = window.line_height();
-                window.on_mouse_event(move |event: &gpui::ScrollWheelEvent, phase, window, cx| {
+                window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, window, cx| {
                     if phase != gpui::DispatchPhase::Capture || !hitbox.should_handle_scroll(window)
                     {
                         return;
@@ -509,7 +509,7 @@ impl TimelineView {
     /// ホイール用の滑らかさはそちらに掛からない｡
     pub(super) fn on_wheel(
         &mut self,
-        event: &gpui::ScrollWheelEvent,
+        event: &gpui::ScrollEvent,
         line_height: gpui::Pixels,
         cx: &mut Context<'_, Self>,
     ) {

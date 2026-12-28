@@ -3746,12 +3746,13 @@ mod tests {
         (visual, timeline, body)
     }
 
-    fn wheel_event(at: gpui::Point<gpui::Pixels>, lines: f32) -> gpui::ScrollWheelEvent {
-        gpui::ScrollWheelEvent {
+    fn wheel_event(at: gpui::Point<gpui::Pixels>, lines: f32) -> gpui::ScrollEvent {
+        gpui::ScrollEvent {
             position: at,
             delta: gpui::ScrollDelta::Lines(gpui::point(0., lines)),
             modifiers: gpui::Modifiers::none(),
             touch_phase: gpui::TouchPhase::Moved,
+            source: gpui::ScrollSource::Pointer,
         }
     }
 
@@ -3759,12 +3760,14 @@ mod tests {
         at: gpui::Point<gpui::Pixels>,
         pixels: f32,
         phase: gpui::TouchPhase,
-    ) -> gpui::ScrollWheelEvent {
-        gpui::ScrollWheelEvent {
+    ) -> gpui::ScrollEvent {
+        gpui::ScrollEvent {
             position: at,
             delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.), gpui::px(pixels))),
             modifiers: gpui::Modifiers::none(),
             touch_phase: phase,
+            // trackpad の pan も macOS では pointer 由来として届く｡
+            source: gpui::ScrollSource::Pointer,
         }
     }
 

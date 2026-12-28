@@ -81,13 +81,19 @@ pub(in crate::ui) fn open(timeline: &Entity<TimelineView>, cx: &mut App) {
             ..Default::default()
         });
 
-        let opened = cx.open_window(options, |window, cx| {
-            timeline.update(cx, |view, cx| view.rebind_compose_input(window, cx));
-            let compose_window = cx.new(|cx| ComposeWindow::new(&timeline, window, cx));
-            cx.new(|cx| gpui_component::Root::new(compose_window, window, cx))
+        let opened = cx.open_window(options, {
+            let timeline = timeline.clone();
+            move |window, cx| {
+                timeline.update(cx, |view, cx| view.rebind_compose_input(window, cx));
+                let compose_window = cx.new(|cx| ComposeWindow::new(&timeline, window, cx));
+                cx.new(|cx| gpui_component::Root::new(compose_window, window, cx))
+            }
         });
-        match opened {
-            Ok(handle) => {
+        // gpui 0.3.0 の `open_window` は `Task` を返す｡handle を
+        // `TimelineView` へ覚えさせるのも､フォーカスを入れ直すのも､
+        // window が開くのを待ってから行う｡
+        cx.spawn(async move |cx| match opened.await {
+            Ok(handle) => cx.update(|cx| {
                 timeline.update(cx, |view, cx| {
                     view.compose_window = Some(handle);
                     cx.notify();
@@ -101,11 +107,12 @@ pub(in crate::ui) fn open(timeline: &Entity<TimelineView>, cx: &mut App) {
                             .update(cx, |state, cx| state.focus(window, cx));
                     });
                 });
-            }
+            }),
             Err(error) => {
                 log::error(&format!("could not open the composer window: {error:#}"));
             }
-        }
+        })
+        .detach();
     });
 }
 

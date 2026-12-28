@@ -61,7 +61,7 @@ CI の clippy はこれに `--features headless-shot` を足して feature の�
 ## 実装上の制約
 
 - **`runtime_shaders` 必須**: gpui の既定ビルドは `xcrun metal` を要求し、これは Command Line
-  Tools には含まれない。`Cargo.toml` は `gpui_platform` (`gpui-pre-platform`) の `runtime_shaders` を
+  Tools には含まれない。`Cargo.toml` は `gpui_platform` の `runtime_shaders` を
   立てていて、shader を実行時にコンパイルするので build script が `xcrun metal` を呼ばない。
   この指定を外さない。`gpui` 側は `default-features = false` で x11 / wayland を落としているため
   Linux 向けにはビルドできない (CI が macOS ランナーのみなのはこのため)。
@@ -80,7 +80,7 @@ CI の clippy はこれに `--features headless-shot` を足して feature の�
 - **lint はすべて `deny`**: `unsafe_code` は forbid。`warn` に下げると手元で通って CI だけが
   落ちるので、**レベルを下げて回避しない**。バイナリクレートなので公開項目は `pub(crate)`。
   例外は `crates/window-level` — `unsafe` を 1 か所に閉じ込めるための独立 crate で、
-  そこだけ forbid の外にある (理由は下の「gpui は crates.io の `gpui-pre`」を参照)。
+  そこだけ forbid の外にある (理由は下の「gpui は crates.io の `gpui`」を参照)。
   clippy に弾かれたときの書き直し方は `rust-lint-gauntlet` スキルに従う。
 - **ファイルサイズは CI が落とす**: `scripts/code-metrics.sh --check` が
   実装行数を一律の上限 (600 行) と突き合わせる。超えたら分割する。
@@ -128,14 +128,16 @@ CI の clippy はこれに `--features headless-shot` を足して feature の�
   読み書きできない。認証情報が要るときは環境変数を export してもらう。
   `.env` は cwd で効くのでプロファイルを跨ぐ。dev 専用の設定は
   `~/.config/twigpui-dev/config.toml` に置く。
-- **gpui は crates.io の `gpui-pre`**: crates.io の `gpui` は 0.2.2 で止まっており、
-  upstream の snapshot は `gpui-pre` の名前で公開されている (`Cargo.toml` は
-  `package = "gpui-pre"` で `use gpui::` を保っている)。fork や `[patch.crates-io]` は
-  無い。`gpui-component` も `gpui-pre` に依存するので、gpui-pre を上げるときは
-  `gpui-component` が要求する版と揃える (#278)。
+- **gpui は crates.io の `gpui`**: zed-industries/gpui が公開する `gpui` と `gpui_platform` を
+  `=` で固定して使う。fork や `[patch.crates-io]` は無い。`gpui-component` が `gpui` の
+  バージョンを `=` で要求するので、gpui を上げるときは `gpui-component` が要求するバージョンと揃える (#278)。
+  devShell の Rust が古いと gpui がコンパイルできないことがある (0.3.0 は 1.101 が要る)。
+  そのときは `nix flake update rust-overlay` で上げる。
+  `open_window` は `Task` を返し、window は呼び出しを抜けた後に開く。開いた後の処理は
+  結果を待ってから行い、テストは window が現れるまで executor を進める。
   ロック中の capture (旧 `gpui::set_draw_while_occluded`) の代わりは
   `--features headless-shot -- --png` (上の「寸法は assert できる」を参照。#221)。
-  upstream への報告 zed-industries/zed#63217 は open のまま — gpui-pre でも occluded な
+  upstream への報告 zed-industries/zed#63217 は open のまま — occluded な
   window の display link は張られない。
   Float on Top (#267、Window メニュー) は upstream に開いた後で level を動かす口が無いため、
   `crates/window-level` が raw-window-handle から `NSWindow::setLevel` を直接呼ぶ。
