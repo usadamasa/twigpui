@@ -235,6 +235,22 @@ mod tests {
         assert_eq!(window_count(cx), 2, "the second open re-uses the window");
     }
 
+    /// 1 枚目が開く前に届いた 2 回目の `open` も､新しく開かない｡
+    ///
+    /// gpui 0.3.0 の `open_window` は `Task` を返すので､handle が
+    /// `TimelineView` に載るのは window が開いた後になる｡そのあいだの
+    /// `open` (`⌘N` の連打) を handle だけで見分けると 2 枚開く｡
+    #[gpui::test]
+    fn opening_the_composer_again_before_it_is_up_does_not_double_the_windows(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (_window, timeline) = fixture_window(cx, fixture_with(&["1"], &[]));
+        cx.update(|cx| super::open(&timeline, cx));
+        cx.update(|cx| super::open(&timeline, cx));
+        cx.run_until_parked();
+        assert_eq!(window_count(cx), 2, "the second open waits for the first");
+    }
+
     /// #282: 開いた compose window は本物の `cmd-w` / `escape` で閉じられる｡
     #[gpui::test]
     fn cmd_w_closes_the_composer(cx: &mut gpui::TestAppContext) {
