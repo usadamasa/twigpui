@@ -58,7 +58,8 @@ pub(crate) fn init(cx: &mut App) {
 pub(in crate::ui) fn open(timeline: &Entity<TimelineView>, cx: &mut App) {
     let timeline = timeline.clone();
     cx.defer(move |cx| {
-        if !timeline.read(cx).signed_in_with_oauth {
+        let view = timeline.read(cx);
+        if !view.signed_in_with_oauth || view.compose_window_opening.is_some() {
             return;
         }
         let already_open = timeline.read(cx).compose_window.is_some_and(|handle| {
@@ -91,28 +92,48 @@ pub(in crate::ui) fn open(timeline: &Entity<TimelineView>, cx: &mut App) {
         });
         // gpui 0.3.0 の `open_window` は `Task` を返す｡handle を
         // `TimelineView` へ覚えさせるのも､フォーカスを入れ直すのも､
-        // window が開くのを待ってから行う｡
-        cx.spawn(async move |cx| match opened.await {
-            Ok(handle) => cx.update(|cx| {
-                timeline.update(cx, |view, cx| {
-                    view.compose_window = Some(handle);
-                    cx.notify();
-                });
-                // 開いた直後から打てるように､入力欄へフォーカスを入れ直す
-                // (`ComposeWindow::new` はいったんウィンドウ自身へ置く —
-                // `Self::focus_handle` の doc を見よ)｡
-                let _ = handle.update(cx, |_, window, cx| {
-                    timeline.update(cx, |view, cx| {
-                        view.compose_input
-                            .update(cx, |state, cx| state.focus(window, cx));
-                    });
-                });
-            }),
-            Err(error) => {
-                log::error(&format!("could not open the composer window: {error:#}"));
+        // window が開くのを待ってから行う｡待つあいだに届いた `open` は
+        // `compose_window_opening` が止める｡
+        let settled = cx.spawn({
+            let timeline = timeline.clone();
+            async move |cx| {
+                let opened = opened.await;
+                cx.update(|cx| settle(&timeline, opened, cx));
             }
-        })
-        .detach();
+        });
+        timeline.update(cx, |view, _cx| view.compose_window_opening = Some(settled));
+    });
+}
+
+/// `open` が頼んだ window が開いた (か失敗した) 後の始末｡
+fn settle(
+    timeline: &Entity<TimelineView>,
+    opened: anyhow::Result<gpui::WindowHandle<gpui_component::Root>>,
+    cx: &mut App,
+) {
+    // この関数を呼んでいるのが当の task なので､drop で取り消さず手放す｡
+    if let Some(task) = timeline.update(cx, |view, _cx| view.compose_window_opening.take()) {
+        task.detach();
+    }
+    let handle = match opened {
+        Ok(handle) => handle,
+        Err(error) => {
+            log::error(&format!("could not open the composer window: {error:#}"));
+            return;
+        }
+    };
+    timeline.update(cx, |view, cx| {
+        view.compose_window = Some(handle);
+        cx.notify();
+    });
+    // 開いた直後から打てるように､入力欄へフォーカスを入れ直す
+    // (`ComposeWindow::new` はいったんウィンドウ自身へ置く —
+    // `Self::focus_handle` の doc を見よ)｡
+    let _ = handle.update(cx, |_, window, cx| {
+        timeline.update(cx, |view, cx| {
+            view.compose_input
+                .update(cx, |state, cx| state.focus(window, cx));
+        });
     });
 }
 

@@ -123,6 +123,7 @@ impl TimelineView {
             compose: ComposeState::new(),
             compose_input,
             compose_window: None,
+            compose_window_opening: None,
             compose_input_subscription,
             submit_task: None,
             oauth_scope: None,

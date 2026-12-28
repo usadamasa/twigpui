@@ -238,6 +238,11 @@ pub(crate) struct TimelineView {
     /// 次に開こうとしたとき `WindowHandle::update` が失敗することが
     /// 「もう無い」の合図になる ([`compose_window::open`] を見よ)｡
     compose_window: Option<gpui::WindowHandle<gpui_component::Root>>,
+    /// compose window を開く要求を出してから､開く (か失敗する) までのあいだ
+    /// その結果を待つ task を持つ｡`open_window` は `Task` を返すので､その
+    /// あいだ上の handle はまだ無い — これが `Some` のあいだの `open` を
+    /// 止めないと､`⌘N` の連打で 2 枚開く｡
+    compose_window_opening: Option<Task<()>>,
     /// `compose_input` の change subscription を生かしておく — drop すると
     /// 上の `compose` が二度と写されなくなるのに､何も言わない｡`fetch` や
     /// この struct の他の `Task` 保持フィールドと同じ取り消し/生存維持の
