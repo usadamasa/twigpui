@@ -164,7 +164,7 @@ pub(crate) fn estimated_amount(count: u64, post_resource_price: f64) -> f64 {
 }
 
 /// 日次予算に対して､今日の Posts resource 数が 3 段階の深刻度のどれに
-/// 当たるか (#162: `daily_post_budget` は既定値 `1000` を持つので､予算が
+/// 当たるか (#162: `daily_post_budget` は既定値を持つので､予算が
 /// 未設定という状態はもう無い — `config::DEFAULT_DAILY_POST_BUDGET` を見よ)｡
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BudgetStatus {
@@ -195,6 +195,21 @@ pub(crate) fn budget_status(today_total: u64, daily_budget: u32) -> BudgetStatus
     } else {
         BudgetStatus::Ok
     }
+}
+
+/// 今日の予算を使い切っていれば､それが戻る時刻 (次の UTC 深夜の Unix 秒)｡
+/// まだ残っていれば `None`｡自動更新はこの時刻まで何も送らない —
+/// `ui::auto_refresh::poll_due_at` を見よ｡
+pub(crate) fn budget_resets_at(posts_today: u64, daily_budget: u32, now: i64) -> Option<i64> {
+    matches!(
+        budget_status(posts_today, daily_budget),
+        BudgetStatus::Exceeded
+    )
+    .then(|| {
+        epoch_day(now)
+            .saturating_add(1)
+            .saturating_mul(SECONDS_PER_DAY)
+    })
 }
 
 /// 1 つの [`ResourceKind`] について､その日すでに課金した id の集合
@@ -451,6 +466,23 @@ pub(crate) fn posts_totals(entries: &HashMap<Endpoint, EndpointUsage>, now: i64)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_spent_budget_comes_back_at_the_next_utc_midnight() {
+        let noon = 10 * SECONDS_PER_DAY + 43_200;
+        assert_eq!(budget_resets_at(199, 200, noon), None);
+        assert_eq!(budget_resets_at(200, 200, noon), Some(11 * SECONDS_PER_DAY));
+        // ちょうど深夜は新しい日の始まりで､戻るのはその次の深夜だ｡
+        assert_eq!(
+            budget_resets_at(200, 200, 11 * SECONDS_PER_DAY),
+            Some(12 * SECONDS_PER_DAY)
+        );
+    }
+
+    #[test]
+    fn a_zero_budget_is_always_spent() {
+        assert_eq!(budget_resets_at(0, 0, 1), Some(SECONDS_PER_DAY));
+    }
 
     fn test_paths(root: &std::path::Path) -> Paths {
         let home = root.display().to_string();

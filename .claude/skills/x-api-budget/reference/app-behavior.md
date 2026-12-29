@@ -173,10 +173,10 @@ UTC より西にいる人には「今日」が自分の深夜ではなくロー�
 (`config.toml` では `post_resource_price`) の既定は USD $0.005 / Posts resource —
 `pricing.md` の単価表と同じ数で､変えたい価格 (割引プランなど) があるときだけ上書きする｡
 
-**予算の色付け｡** `X_DAILY_POST_BUDGET` (`config.toml` では `daily_post_budget`､
-既定 1000) は金額ではなく Posts の resource 数の予算｡同日 dedup が効くので､
-定常で積むのは「その日に実際に増えた post 数」だけになる (list 1 本なら概ね
-300〜700 / 日)｡**Posts だけ** の今日の合計が予算の 80% に達すると､ヘッダーの
+**1 日の予算｡** `X_DAILY_POST_BUDGET` (`config.toml` では `daily_post_budget`､
+既定 200) は金額ではなく Posts の resource 数の予算｡達すると自動更新は次の UTC 深夜
+まで止まり､footer が "Budget spent, resumes in …" と言う｡手動の操作は止めない｡
+**Posts だけ** の今日の合計が予算の 80% に達すると､ヘッダーの
 消費行が警告色に変わる｡予算そのものに達するかそれを超えると､エラーやレートリミット
 のカウントダウンと同じ色に変わる｡Users/Owned/Write は色付けの対象に入らない｡
 
@@ -213,7 +213,7 @@ cargo run -- --usage
     "post_resource_price": 0.005,
     "estimated_amount_total": 0.06,
     "estimated_amount_today": 0.015,
-    "daily_post_budget": 1000,
+    "daily_post_budget": 200,
     "budget_status": "ok"
   }
 }

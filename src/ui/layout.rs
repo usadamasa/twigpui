@@ -370,6 +370,9 @@ impl Render for TimelineView {
             // リクエスト数も reload も auto-refresh のカウントダウンも
             // 住んでいるのはここだけだ｡
             .child(self.status_bar(density, bg_alpha, cx))
+            // 自動更新の間隔のプルダウン｡footer のカウントダウンを押した間だけ
+            // 出る｡`absolute` で重なるので timeline は動かない｡
+            .when_some(self.interval_menu(cx), ParentElement::child)
             // #205: 手動 sync の確認｡`absolute` なので列の中で場所を取らず
             // ウィンドウ全体を覆う｡最後の子なのは重なり順のため｡
             .when_some(self.sync_dialog(cx), ParentElement::child)

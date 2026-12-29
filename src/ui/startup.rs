@@ -145,6 +145,7 @@ impl TimelineView {
             sync_fade_task: None,
             auto_refresh: None,
             refresh_situation: None,
+            interval_picker: interval_picker::IntervalPicker::default(),
             countdown_ticker: None,
             pending: None,
             follow,
@@ -180,9 +181,6 @@ impl TimelineView {
             selected: None,
             focus_handle: cx.focus_handle(),
         };
-        // #118: 何よりも先に｡最初のフレームから focus の経路に空のものでは
-        // なく timeline が乗るようにするため｡
-        window.focus(&this.focus_handle, cx);
         this.finish_startup(startup, window, cx);
         this
     }
@@ -195,10 +193,19 @@ impl TimelineView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        // #118: 何よりも先に｡最初のフレームから focus の経路に空のものでは
+        // なく timeline が乗るようにするため｡
+        window.focus(&self.focus_handle, cx);
         // #267: 前回のトグルを platform の window へ効かせる｡`main` は
         // `WindowOptions` に書かず､live も fixture もここを通る｡
         self.apply_translucency(window);
         self.apply_floating(window);
+        // ウィンドウから選んだ間隔は設定より後の意思表示なので､設定に勝つ｡
+        self.config.auto_refresh_interval_seconds = interval_picker::effective_interval(
+            self.window_state.auto_refresh_interval_seconds,
+            self.config.auto_refresh_interval_seconds,
+            self.config.min_fetch_interval_seconds,
+        );
         match startup {
             Startup::Live => self.start(cx),
             Startup::Fixture(fixture) => self.show_fixture(*fixture, cx),
@@ -283,7 +290,7 @@ impl TimelineView {
     /// 矩形の変更もトグルもここを通る｡トグルは 1 回きりの操作だが､debounce
     /// を挟んでも代償は 400ms 遅れて書かれることだけで､経路が 2 本になる
     /// より安い｡
-    fn persist_window_state(&mut self, cx: &mut Context<'_, Self>) {
+    pub(super) fn persist_window_state(&mut self, cx: &mut Context<'_, Self>) {
         let Some(path) = self.window_state_file.clone() else {
             return;
         };
@@ -502,6 +509,7 @@ impl TimelineView {
         if let Some(sync) = fixture.sync {
             self.show_fixture_sync(&sync, cx);
         }
+        self.interval_picker = fixture.interval_picker;
         // #214: footer のカウントダウン｡本物のウィンドウならループが
         // 最初の起床で写すものを､ループの無い (client の無い) fixture では
         // 開いた時刻を起点にして置く｡footer はこれを本物と同じ関数で読む
@@ -514,6 +522,7 @@ impl TimelineView {
                 busy: false,
                 activity: Activity::Present,
                 resumed_at: None,
+                budget_resets_at: None,
             });
             self.start_countdown_ticker(cx);
         }

@@ -117,6 +117,10 @@ pub(crate) struct Fixture {
     /// しかない｡
     #[serde(default)]
     pub composer_open: bool,
+    /// 自動更新の間隔のメニューを開いて起動するか ("Open")｡fixture の窓は
+    /// クリックを合成できないので､開いた行の見た目を撮るにはこう宣言する｡
+    #[serde(default)]
+    pub interval_picker: crate::ui::interval_picker::IntervalPicker,
 }
 
 /// フィクスチャが言う list sync の状態 (#205)｡
@@ -397,6 +401,16 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/timeline.json");
         let sync = load(&path).unwrap().sync.unwrap();
         assert_eq!(sync.blocked_by, crate::sync::BlockCause::RateLimit);
+    }
+
+    #[test]
+    fn the_interval_fixture_opens_the_picker() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/interval-picker.json");
+        let fixture = load(&path).expect("fixtures/interval-picker.json must load");
+        assert_eq!(
+            fixture.interval_picker,
+            crate::ui::interval_picker::IntervalPicker::Open
+        );
     }
 
     #[test]

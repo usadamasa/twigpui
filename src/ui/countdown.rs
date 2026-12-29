@@ -119,6 +119,9 @@ pub(super) fn countdown(remaining: i64) -> String {
 /// 過ぎた期限を "0s" と出すと､戻ってきた読み手には今にも来るように
 /// 読めるが､来るのは 1 interval 後だ｡
 ///
+/// 1 日の予算を使い切っている間は､そのことを言う｡ただの "in 14h 3m" では､
+/// 1 時間おきのはずの更新がなぜ来ないのか分からない｡
+///
 /// `Compact` は主語を落とす｡reload のアイコンのすぐ左に座るので､
 /// "in 4m" だけでもそのアイコンの話だと読める｡
 pub(super) fn refresh_label(
@@ -139,6 +142,12 @@ pub(super) fn refresh_label(
         ..*situation
     });
     let remaining = countdown(due.saturating_sub(now));
+    if situation.budget_resets_at.is_some() {
+        return Some(match density {
+            Density::Wide => format!("Budget spent, resumes in {remaining}"),
+            Density::Compact => format!("budget spent, {remaining}"),
+        });
+    }
     Some(match density {
         Density::Wide => format!("Auto-refresh in {remaining}"),
         Density::Compact => format!("in {remaining}"),
@@ -257,6 +266,7 @@ mod tests {
             busy: false,
             activity: Activity::Present,
             resumed_at: None,
+            budget_resets_at: None,
         }
     }
 
@@ -339,6 +349,16 @@ mod tests {
         assert_eq!(label.as_deref(), Some("Auto-refresh paused"));
         let label = refresh_label(Some(&away), None, 90_000, Density::Compact);
         assert_eq!(label.as_deref(), Some("paused"));
+    }
+
+    #[test]
+    fn a_spent_budget_says_so_and_counts_to_the_reset() {
+        let mut spent = situation(None, 1_000);
+        spent.budget_resets_at = Some(1_000 + 18_720);
+        let label = refresh_label(Some(&spent), None, 1_000, Density::Wide);
+        assert_eq!(label.as_deref(), Some("Budget spent, resumes in 5h 12m"));
+        let label = refresh_label(Some(&spent), None, 1_000, Density::Compact);
+        assert_eq!(label.as_deref(), Some("budget spent, 5h 12m"));
     }
 
     #[test]

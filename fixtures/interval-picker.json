@@ -1,0 +1,86 @@
+{
+  "signed_in_as": {
+    "id": "5685672",
+    "username": "usadamasa"
+  },
+  "items": [
+    {
+      "id": "9000000000000000001",
+      "text": "A single unbroken paragraph with no line breaks at all, written to be longer than the window is wide so that it has to wrap: if the body column cannot shrink below its content it runs past the right edge instead, which is what #140 was, and the avatar beside it must stay a 44px square throughout, which is what #103 was. Both fail visibly in this row and nowhere else.",
+      "created_at": "2026-08-22T09:40:00.000Z",
+      "author_name": "Long Text",
+      "author_username": "longtext",
+      "author_avatar_url": "media/avatar.png",
+      "metrics": {
+        "reply_count": 12,
+        "retweet_count": 34,
+        "like_count": 5600
+      }
+    },
+    {
+      "id": "9000000000000000007",
+      "text": "My own post: the only row that offers Delete (#72).",
+      "created_at": "2026-08-22T09:10:00.000Z",
+      "author_name": "UCHIDA Masaru",
+      "author_username": "usadamasa",
+      "metrics": {
+        "reply_count": 0,
+        "retweet_count": 0,
+        "like_count": 1
+      }
+    },
+    {
+      "id": "9000000000000000002",
+      "text": "https://example.com/a/path/that/never/breaks/because/it/contains/no/spaces/at/all/and/keeps/going",
+      "created_at": "2026-08-22T09:35:00.000Z",
+      "author_name": "Unbroken Token",
+      "author_username": "unbroken",
+      "metrics": {
+        "reply_count": 3,
+        "retweet_count": 7,
+        "like_count": 21
+      },
+      "links": [
+        {
+          "url": "https://example.com/a/path/that/never/breaks/because/it/contains/no/spaces/at/all/and/keeps/going",
+          "label": "example.com/a/path/that/never/breaks"
+        }
+      ]
+    },
+    {
+      "id": "9000000000000000003",
+      "text": "Four attachments, mostly landscape, so they stack into a column; the second is a tall 9:16 screenshot between wide ones (#256).",
+      "created_at": "2026-08-22T09:30:00.000Z",
+      "author_name": "Four Images",
+      "author_username": "fourimages",
+      "media": [
+        {
+          "url": "media/one.png",
+          "kind": "photo",
+          "width": 320,
+          "height": 180,
+          "alt_text": "first"
+        },
+        {
+          "url": "media/two.png",
+          "kind": "photo",
+          "width": 180,
+          "height": 320
+        },
+        {
+          "url": "media/three.png",
+          "kind": "video",
+          "width": 320,
+          "height": 180
+        },
+        {
+          "url": "media/four.png",
+          "kind": "animated_gif",
+          "width": 128,
+          "height": 72
+        }
+      ]
+    }
+  ],
+  "interval_picker": "Open"
+}
