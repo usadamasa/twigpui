@@ -21,7 +21,7 @@
 # registry と git だけで､build-dir は対象外だ｡branch や gpui fork の bump を
 # またぐと古い成果物が溜まる。
 #
-# 掃除は、gpui-pre か gpui-component の bump を main へマージした後に `cargo clean` で行う。
+# 掃除は、gpui か gpui-component の bump を main へマージした後に `cargo clean` で行う。
 # 引数なしの `cargo clean` は、打った worktree の target/ と共有 build-dir の全体を消す。
 # ほかの worktree の中間成果物も消えるので、ビルド中のセッションが無いときに打つ。
 # 溜まった大きさは `du -sh "$CARGO_HOME/build/twigpui"` で測る。

@@ -48,7 +48,7 @@ arithmetic_side_effects = "deny"
 objc2 = "0.6.4"
 # `NSView::window()` と `NSWindow::setLevel` はどちらも safe fn｡この crate の
 # unsafe は生ポインタから `&NSView` を作る 1 か所だけで済む｡version は
-# gpui-pre-macos が引いている objc2 0.6 系に合わせてあり､重複は作らない｡
+# gpui_platform_macos が引いている objc2 0.6 系に合わせてあり､重複は作らない｡
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     # `NSView` の型そのものは superclass の `NSResponder` と両方が要る

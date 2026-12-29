@@ -206,14 +206,20 @@ fn main() {
                 // すると､起動時にアプリが落ちた｡
                 cx.new(|cx| gpui_component::Root::new(timeline, window, cx))
             });
-            if let Err(error) = opened {
-                log::error(&format!("could not open the window: {error:#}"));
-                cx.quit();
-                return;
-            }
-
-            cx.activate(true);
-            perf::start(cx, perf);
+            // gpui 0.3.0 の `open_window` は `Task` を返し､window はこの
+            // クロージャを抜けた後に開く｡開いた後でしか意味の無い 2 つ
+            // (前面へ出す､計測を始める) は結果を待ってから行う｡
+            cx.spawn(async move |cx| match opened.await {
+                Ok(_) => cx.update(|cx| {
+                    cx.activate(true);
+                    perf::start(cx, perf);
+                }),
+                Err(error) => {
+                    log::error(&format!("could not open the window: {error:#}"));
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
         });
 }
 
