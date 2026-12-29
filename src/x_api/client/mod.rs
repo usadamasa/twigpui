@@ -54,11 +54,12 @@ enum Bearer {
     /// すべての取得が 401 になる (#239)｡`Arc` を共有するので､clone が
     /// いくつあっても更新するのは 1 度だけだ｡
     Renewing(Arc<oauth::Session>),
-    /// 固定の token｡テストだけが使う — ここを通る `XClient` は
-    /// どのみち何も送らないので､`oauth::Session` とそれが要る `Paths` を
-    /// 組み立てさせる意味が無い｡
+    /// token を持たない｡テストだけが使う — ここを通る `XClient` は何も
+    /// 送らないので､`oauth::Session` とそれが要る `Paths` を組み立てさせる
+    /// 意味が無い｡「送らない」は [`XClient::authorization`] が守る: 送信は
+    /// どれもそこを通り､この variant では panic する｡
     #[cfg(test)]
-    Static(Secret<String>),
+    Offline,
 }
 
 impl XClient {
@@ -68,10 +69,10 @@ impl XClient {
         Self::with_bearer(Bearer::Renewing(session))
     }
 
-    /// 固定の token を持つ client｡[`Bearer::Static`] を見よ｡
+    /// 何も送らない client｡[`Bearer::Offline`] を見よ｡
     #[cfg(test)]
-    pub(crate) fn new(bearer_token: String) -> Self {
-        Self::with_bearer(Bearer::Static(Secret::new(bearer_token)))
+    pub(crate) fn offline() -> Self {
+        Self::with_bearer(Bearer::Offline)
     }
 
     fn with_bearer(bearer: Bearer) -> Self {
@@ -95,8 +96,12 @@ impl XClient {
     fn authorization(&self, now: i64) -> Result<Secret<String>> {
         let token = match &self.bearer {
             Bearer::Renewing(session) => session.bearer(now)?,
+            // テストはネットワークを叩かない｡テストが意図せず送信の経路へ
+            // 入ったら､`api.x.com` へ繋ぐ前にここで落とす｡エラーを返すだけ
+            // だと retry と「取得の失敗は捨てる」経路に吸われて､テストは
+            // 通ったままになる｡
             #[cfg(test)]
-            Bearer::Static(token) => token.clone(),
+            Bearer::Offline => panic!("a test client must not send a request"),
         };
         // ヘッダの中身も `Secret` のまま運ぶ｡`Bearer ` を前に付けただけで
         // token であることは変わらんので、`{:?}` や anyhow の chain へ

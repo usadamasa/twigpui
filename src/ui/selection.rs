@@ -275,7 +275,7 @@ mod tests {
         let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
         cx.update(|cx| {
             timeline.update(cx, |view, _cx| {
-                view.client = Some(crate::x_api::XClient::new("token".to_string()));
+                view.client = Some(crate::x_api::XClient::offline());
                 view.oauth_scope = None;
             });
         });
@@ -311,7 +311,7 @@ mod tests {
         let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
         cx.update(|cx| {
             timeline.update(cx, |view, _cx| {
-                view.client = Some(crate::x_api::XClient::new("token".to_string()));
+                view.client = Some(crate::x_api::XClient::offline());
                 view.oauth_scope = None;
             });
         });
@@ -336,7 +336,7 @@ mod tests {
         let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
         cx.update(|cx| {
             timeline.update(cx, |view, _cx| {
-                view.client = Some(crate::x_api::XClient::new("token".to_string()));
+                view.client = Some(crate::x_api::XClient::offline());
                 view.oauth_scope = None;
                 view.selected = Some("1".to_string());
                 view.pending_sync = true;
