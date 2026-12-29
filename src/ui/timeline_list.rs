@@ -181,6 +181,17 @@ impl TimelineList {
         self.anchor = Some(Anchor::Reveal(ix));
     }
 
+    /// `ix` の行の高さを次の描画で測り直す (#307)｡行の数も scroll 位置も変えない｡
+    ///
+    /// 見えている行は毎フレーム測り直されるが､画面の外の行は cache の高さの
+    /// ままになる｡中身が変わって高さが変わる行 (thread の到着) は､ここで
+    /// 知らせないと `offset` と `max_offset` が古い高さで数えられる｡
+    /// `remeasure_items` は測り直しの構えも戻すので､`measure_all` の前提
+    /// (全行の高さが分かっている) は次の描画で保たれる｡
+    pub(super) fn remeasure(&self, ix: usize) {
+        self.state.remeasure_items(ix..ix.saturating_add(1));
+    }
+
     /// `ix` の行が直近の描画で置かれた bounds｡viewport の上端より前の行と
     /// 測っていない行には `None`｡テストが行の高さを読むのに使う｡
     #[cfg(test)]
@@ -356,6 +367,81 @@ mod tests {
         assert!(
             visual.debug_bounds("post-row-500").is_none(),
             "the last row is far below the viewport and must not be built"
+        );
+    }
+
+    /// #307: 画面の外へ出た行に thread が届いたら､その行の高さを測り直す｡
+    ///
+    /// 見えている行は毎フレーム測り直されるが､画面の外の行は cache の高さの
+    /// ままになる｡その行より下を読んでいる間､`offset` と `max_offset` (ばねと
+    /// glide が使う絶対 px) が thread のぶんだけ浅いままになる｡だから見るのは
+    /// 行そのものではなく､行が画面の外にあるままの `max_offset` だ｡
+    #[gpui::test]
+    fn a_thread_arriving_off_screen_remeasures_its_row(cx: &mut gpui::TestAppContext) {
+        let ids: Vec<String> = (1..=60).map(|n| n.to_string()).collect();
+        let shown: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let mut fixture = fixture_with(&shown, &[]);
+        let reply = fixture.items.get_mut(1).expect("the fixture has 60 rows");
+        reply.replied_to = Some(crate::x_api::RepliedTo {
+            post_id: "900".to_string(),
+            author_name: "Parent".to_string(),
+            author_username: "parent".to_string(),
+        });
+        let (window, timeline) = fixture_window(cx, fixture);
+        let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+
+        // "Show thread" を押した直後: 2 行目は "Loading thread…" の高さで測られる｡
+        cx.update(|cx| {
+            timeline.update(cx, |view, cx| {
+                view.threads
+                    .insert("2".to_string(), crate::ui::ThreadFetchState::Loading);
+                cx.notify();
+            });
+        });
+        draw_until_parked(&mut visual, cx);
+
+        // 読み込みが終わる前に､2 行目を画面と overdraw の外へ出す｡
+        cx.update(|cx| {
+            timeline.update(cx, |view, cx| {
+                view.list_scroll.scroll_to_top_of_item(40);
+                cx.notify();
+            });
+        });
+        draw_until_parked(&mut visual, cx);
+        let (top_item, before) = cx.update(|cx| {
+            let view = timeline.read(cx);
+            (
+                view.list_scroll.top_item(),
+                f32::from(view.list_scroll.max_offset().y),
+            )
+        });
+        assert!(
+            top_item > 10,
+            "the reply has to be far above the viewport, the top row is {top_item}"
+        );
+
+        // thread が届く｡親 2 件ぶん､2 行目は高くなる｡
+        let parent = |id: &str| crate::thread::ThreadItem {
+            id: id.to_string(),
+            text: "the parent post".to_string(),
+            author_name: "Parent".to_string(),
+            author_username: "parent".to_string(),
+        };
+        let chain = crate::thread::ThreadChain {
+            items: vec![parent("899"), parent("900")],
+            capped: false,
+        };
+        cx.update(|cx| {
+            timeline.update(cx, |view, cx| {
+                view.thread_arrived("2", crate::ui::ThreadFetchState::Loaded(chain), cx);
+            });
+        });
+        draw_until_parked(&mut visual, cx);
+
+        let after = cx.update(|cx| f32::from(timeline.read(cx).list_scroll.max_offset().y));
+        assert!(
+            after > before + 1.,
+            "the row grew while off screen, so the list has to get longer: {before} -> {after}"
         );
     }
 }
