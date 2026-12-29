@@ -129,12 +129,13 @@ impl TimelineView {
         let theme = self.theme;
         div()
             .addressable("auto-refresh-countdown")
-            // #156: HIG の "Keep actions with text labels separate" — 記号
-            // (reload) との間隔を帯の `gap_3` (12px) よりさらに広げる｡
-            .mr_1()
             .flex()
             .items_center()
-            .gap_1()
+            // 記号の svg 自体に余白があるので字との間は狭くてよい｡ここが
+            // 広がると既定の幅で隣の sync の期限が "…" で切れる｡
+            .gap_0p5()
+            // #156: HIG の "Keep actions with text labels separate" — 右の
+            // padding が reload の記号との間隔を帯の `gap_3` より広げる｡
             .px_1()
             .rounded(theme::RADIUS_CONTROL)
             .text_size(theme::TEXT_META)
