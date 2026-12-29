@@ -123,6 +123,7 @@ impl TimelineView {
             compose: ComposeState::new(),
             compose_input,
             compose_window: None,
+            compose_window_opening: None,
             compose_input_subscription,
             submit_task: None,
             oauth_scope: None,
@@ -342,7 +343,7 @@ impl TimelineView {
 
     /// `window_state.float_on_top` を platform の window に伝える (#267)｡
     ///
-    /// gpui-pre には window を開いた後に level を動かす口が無いので
+    /// gpui には window を開いた後に level を動かす口が無いので
     /// (`WindowKind` は `open_window` のときに決まる)､raw window handle から
     /// `NSWindow` を辿って level だけを差し替える｡なぜ `WindowKind::Floating`
     /// で開き直さないのかは [`window_level`] の crate doc に｡

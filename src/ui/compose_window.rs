@@ -58,7 +58,8 @@ pub(crate) fn init(cx: &mut App) {
 pub(in crate::ui) fn open(timeline: &Entity<TimelineView>, cx: &mut App) {
     let timeline = timeline.clone();
     cx.defer(move |cx| {
-        if !timeline.read(cx).signed_in_with_oauth {
+        let view = timeline.read(cx);
+        if !view.signed_in_with_oauth || view.compose_window_opening.is_some() {
             return;
         }
         let already_open = timeline.read(cx).compose_window.is_some_and(|handle| {
@@ -81,31 +82,58 @@ pub(in crate::ui) fn open(timeline: &Entity<TimelineView>, cx: &mut App) {
             ..Default::default()
         });
 
-        let opened = cx.open_window(options, |window, cx| {
-            timeline.update(cx, |view, cx| view.rebind_compose_input(window, cx));
-            let compose_window = cx.new(|cx| ComposeWindow::new(&timeline, window, cx));
-            cx.new(|cx| gpui_component::Root::new(compose_window, window, cx))
+        let opened = cx.open_window(options, {
+            let timeline = timeline.clone();
+            move |window, cx| {
+                timeline.update(cx, |view, cx| view.rebind_compose_input(window, cx));
+                let compose_window = cx.new(|cx| ComposeWindow::new(&timeline, window, cx));
+                cx.new(|cx| gpui_component::Root::new(compose_window, window, cx))
+            }
         });
-        match opened {
-            Ok(handle) => {
-                timeline.update(cx, |view, cx| {
-                    view.compose_window = Some(handle);
-                    cx.notify();
-                });
-                // 開いた直後から打てるように､入力欄へフォーカスを入れ直す
-                // (`ComposeWindow::new` はいったんウィンドウ自身へ置く —
-                // `Self::focus_handle` の doc を見よ)｡
-                let _ = handle.update(cx, |_, window, cx| {
-                    timeline.update(cx, |view, cx| {
-                        view.compose_input
-                            .update(cx, |state, cx| state.focus(window, cx));
-                    });
-                });
+        // gpui 0.3.0 の `open_window` は `Task` を返す｡handle を
+        // `TimelineView` へ覚えさせるのも､フォーカスを入れ直すのも､
+        // window が開くのを待ってから行う｡待つあいだに届いた `open` は
+        // `compose_window_opening` が止める｡
+        let settled = cx.spawn({
+            let timeline = timeline.clone();
+            async move |cx| {
+                let opened = opened.await;
+                cx.update(|cx| settle(&timeline, opened, cx));
             }
-            Err(error) => {
-                log::error(&format!("could not open the composer window: {error:#}"));
-            }
+        });
+        timeline.update(cx, |view, _cx| view.compose_window_opening = Some(settled));
+    });
+}
+
+/// `open` が頼んだ window が開いた (か失敗した) 後の始末｡
+fn settle(
+    timeline: &Entity<TimelineView>,
+    opened: anyhow::Result<gpui::WindowHandle<gpui_component::Root>>,
+    cx: &mut App,
+) {
+    // この関数を呼んでいるのが当の task なので､drop で取り消さず手放す｡
+    if let Some(task) = timeline.update(cx, |view, _cx| view.compose_window_opening.take()) {
+        task.detach();
+    }
+    let handle = match opened {
+        Ok(handle) => handle,
+        Err(error) => {
+            log::error(&format!("could not open the composer window: {error:#}"));
+            return;
         }
+    };
+    timeline.update(cx, |view, cx| {
+        view.compose_window = Some(handle);
+        cx.notify();
+    });
+    // 開いた直後から打てるように､入力欄へフォーカスを入れ直す
+    // (`ComposeWindow::new` はいったんウィンドウ自身へ置く —
+    // `Self::focus_handle` の doc を見よ)｡
+    let _ = handle.update(cx, |_, window, cx| {
+        timeline.update(cx, |view, cx| {
+            view.compose_input
+                .update(cx, |state, cx| state.focus(window, cx));
+        });
     });
 }
 
@@ -226,6 +254,22 @@ mod tests {
         cx.update(|cx| super::open(&timeline, cx));
         cx.run_until_parked();
         assert_eq!(window_count(cx), 2, "the second open re-uses the window");
+    }
+
+    /// 1 枚目が開く前に届いた 2 回目の `open` も､新しく開かない｡
+    ///
+    /// gpui 0.3.0 の `open_window` は `Task` を返すので､handle が
+    /// `TimelineView` に載るのは window が開いた後になる｡そのあいだの
+    /// `open` (`⌘N` の連打) を handle だけで見分けると 2 枚開く｡
+    #[gpui::test]
+    fn opening_the_composer_again_before_it_is_up_does_not_double_the_windows(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (_window, timeline) = fixture_window(cx, fixture_with(&["1"], &[]));
+        cx.update(|cx| super::open(&timeline, cx));
+        cx.update(|cx| super::open(&timeline, cx));
+        cx.run_until_parked();
+        assert_eq!(window_count(cx), 2, "the second open waits for the first");
     }
 
     /// #282: 開いた compose window は本物の `cmd-w` / `escape` で閉じられる｡
