@@ -57,11 +57,24 @@ impl TimelineView {
                     Ok(chain) => ThreadFetchState::Loaded(chain),
                     Err(error) => ThreadFetchState::Failed(format!("{error:#}").into()),
                 };
-                this.threads.insert(key.clone(), state);
-                this.thread_fetches.remove(&key);
-                cx.notify();
+                this.thread_arrived(&key, state, cx);
             });
         });
         self.thread_fetches.insert(fetch_key, task);
+    }
+
+    /// "Show thread" の結末 (`Loaded` か `Failed`) を `reply_post_id` の行へ置く｡
+    ///
+    /// [`Self::show_thread`] の task から切り出してあるのは､テストが client 無しで
+    /// 到着だけを起こせるようにするため｡
+    pub(in crate::ui) fn thread_arrived(
+        &mut self,
+        reply_post_id: &str,
+        state: ThreadFetchState,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.threads.insert(reply_post_id.to_string(), state);
+        self.thread_fetches.remove(reply_post_id);
+        cx.notify();
     }
 }
