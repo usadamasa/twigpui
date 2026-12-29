@@ -134,7 +134,7 @@ export し直すのを覚えていなくても効くようにしたいなら､`
 | `X_MIN_FETCH_INTERVAL_SECONDS` | いいえ | `60` | 取得を実行できる間隔の下限 (秒) (#10) |
 | `X_THEME` | いいえ | `light` | カラーテーマ: `light`, `dark`, `system` (OS の外観に従う) — `config.toml` では `theme` (#19) |
 | `X_POST_RESOURCE_PRICE` | いいえ | `0.005` (USD、X 公開の Posts 単価) | Posts の resource 1 件あたりの価格 (USD 固定) — `config.toml` では `post_resource_price` (#162, [Usage tracking](.claude/skills/x-api-budget/reference/app-behavior.md#usage-tracking) を参照) |
-| `X_DAILY_POST_BUDGET` | いいえ | `1000` | 1 日の Posts resource 数の予算｡近づくと footer の使用量の行が色付く — `config.toml` では `daily_post_budget` (#162) |
+| `X_DAILY_POST_BUDGET` | いいえ | `200` (約 $1) | 1 日の Posts resource 数の予算｡近づくと footer の使用量の行が色付き､達すると自動更新が次の UTC 深夜 (09:00 JST) まで止まる｡手動のリロードは止まらない — `config.toml` では `daily_post_budget` (#162) |
 | `X_AUTO_SYNC_LIST` | いいえ | `false` | アプリの実行中､`X_LIST_ID` のメンバーをフォローに追従させつづける — `config.toml` では `auto_sync_list`｡**タイマーで課金する**; 後述 |
 | `X_SYNC_INTERVAL_SECONDS` | いいえ | `21600` (6 時間) | バックグラウンド同期が diff の間に待つ時間｡`900` 未満の値は拒否する — `config.toml` では `sync_interval_seconds` |
 | `X_SYNC_PRUNE_LIMIT_PERCENT` | いいえ | `10` | バックグラウンド同期が 1 回の diff で削除できるメンバーの上限 (パーセント)｡超えた分の削除は保留し､`--sync-list --apply --prune` での確認に回す; `100` で上限を外す — `config.toml` では `sync_prune_limit_percent` (#176) |
@@ -142,14 +142,14 @@ export し直すのを覚えていなくても効くようにしたいなら､`
 | `X_SYNC_BATCH_WRITES` | いいえ | `1-3` | cooldown を挟まずに続けて送る書き込み数の範囲 (#231)｡`1`–`20`; 上限は X が文書化した書き込みウィンドウ (15 分あたり 300) を 1 分へならした値である｡バッチごとに引き直す — `config.toml` では `sync_batch_writes` |
 | `X_SYNC_COOLDOWN_SECONDS` | いいえ | `90-300` | バッチを送り切ったあと次のバッチまで休む秒数の範囲 (#231)｡バッチごとに引き直す｡既定の 3 つで持続レートはおよそ 0.6 件/分｡既定値での実行が拒否を出さないと分かってから変える — `config.toml` では `sync_cooldown_seconds` |
 | `X_AUTO_REFRESH` | いいえ | `true` | ウィンドウが開いている間､新しい投稿をタイムラインにポーリングする — `config.toml` では `auto_refresh` (#21)｡`false` なら､アプリはクリックしていないものを一切送らない |
-| `X_AUTO_REFRESH_INTERVAL_SECONDS` | いいえ | `180` (3 分) | 自動更新がポーリングの間に待つ時間｡`X_MIN_FETCH_INTERVAL_SECONDS` を下回る値は拒否する — `config.toml` では `auto_refresh_interval_seconds` |
+| `X_AUTO_REFRESH_INTERVAL_SECONDS` | いいえ | `3600` (1 時間) | 自動更新がポーリングの間に待つ時間｡流れの速いリストではポーリング 1 回がほぼ `X_MAX_RESULTS` 件の課金になる｡`X_MIN_FETCH_INTERVAL_SECONDS` を下回る値は拒否する — `config.toml` では `auto_refresh_interval_seconds` |
 | `X_FOLLOW_NEW_POSTS` | いいえ | `true` | 先頭にいるとき､ポーリングで届いた新しい投稿がひとりでに画面へ流れ込むようにする (#22) — `config.toml` では `follow_new_posts`｡表示だけの話で､何をいつ取得するかは変えない｡実行中は View → Follow New Posts (`⌘⇧F`) で切り替える |
 
 `.env` は gitignore してある｡認証情報をコミットしないこと｡
 
 ### 自動更新
 
-ウィンドウは 3 分ごとにタイムラインをポーリングする｡届いた新しい投稿がその後
+ウィンドウは 1 時間ごとにタイムラインをポーリングする｡届いた新しい投稿がその後
 どうなるかは､いまどこにいるかで決まる (#22):
 
 - **先頭にいるとき** — そのまま流れ込み､滑るように視界へ降りてくる｡開きっぱなし
@@ -169,11 +169,13 @@ export し直すのを覚えていなくても効くようにしたいなら､`
 `cargo run -- --fixture fixtures/timeline.json` が 5 秒後にフィクスチャの
 保留分を届ける｡
 
-**コストは 5 分タイマーという響きほど大きくない｡** 読み取りは返ってきた投稿ごと
-に課金され､UTC の 1 日の中で重複が除かれる｡だから 1 日ポーリングしても､その日に
-本当に新しかった投稿の分だけが課金される — どう届こうと､それを読むコストは同じ
-である｡繰り返し課金されるのは UTC の深夜を越えた最初の先頭ページだけで､
-`X_MAX_RESULTS` が上限になる｡
+**ポーリングは 1 日の予算で止まる｡** 読み取りは返ってきた投稿ごとに課金され､UTC の
+1 日の中で重複が除かれる｡流れの速いリストでは 1 回が返す `X_MAX_RESULTS` 件の
+ほとんどが新着なので､ポーリングの回数がほぼそのまま支出になる (3 分間隔では 1 時間に
+$1 を超えた)｡既定は 1 時間間隔で､今日の投稿数が `X_DAILY_POST_BUDGET` に達すると
+次の UTC 深夜 (09:00 JST) まで止まり､footer が "Budget spent, resumes in …" と言う｡
+間隔が空くぶん､流れの速いリストではその間の投稿の一部が抜ける｡今すぐ見たいときの
+`⌘R` は予算に達したあとも使える｡
 
 `⌘R` と `⌘⇧R` は金の面で意図的に正反対である: `⌘R` は取得を買い､`⌘⇧R` は
 タイマーが既に払ったものを見せる｡
@@ -472,7 +474,7 @@ min_fetch_interval_seconds = 60
 oauth_client_id = "…"
 theme = "light"
 post_resource_price = 0.02
-daily_post_budget = 500
+daily_post_budget = 200
 auto_sync_list = true
 sync_interval_seconds = 21600
 sync_prune_limit_percent = 10
@@ -480,7 +482,7 @@ sync_write_gap_seconds = "3-20"
 sync_batch_writes = "1-3"
 sync_cooldown_seconds = "90-300"
 auto_refresh = true
-auto_refresh_interval_seconds = 300
+auto_refresh_interval_seconds = 3600
 ```
 
 ファイルが無くても構わない — ファイルレベルの設定が無いというだけである｡

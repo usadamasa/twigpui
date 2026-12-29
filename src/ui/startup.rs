@@ -513,6 +513,7 @@ impl TimelineView {
                 busy: false,
                 activity: Activity::Present,
                 resumed_at: None,
+                budget_resets_at: None,
             });
             self.start_countdown_ticker(cx);
         }

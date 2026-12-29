@@ -4734,6 +4734,7 @@ mod tests {
             busy: false,
             activity: crate::activity::Activity::Present,
             resumed_at: None,
+            budget_resets_at: None,
         }
     }
 

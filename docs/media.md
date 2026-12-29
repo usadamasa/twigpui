@@ -72,7 +72,7 @@ Retina ディスプレイではぼやける｡そこで twigpui は代わりに 
 **寿命は timeline の 500 件の窓と同じ｡** timeline が変わるたび (poll､reload､source の
 切り替え､delete)､`Loaded` の post が参照しない URL を `avatar_paths` / `media_paths` /
 `media_failed` / `full_size` (viewer の原寸) から落とし､そのとき cache からも消す｡auto-refresh が
-3 分ごとに 10〜20 件を運ぶので､これが無いと描いた画像がすべて (アバターは 400×400､サムネイルは
+ポーリングのたびに 10〜20 件を運ぶので､これが無いと描いた画像がすべて (アバターは 400×400､サムネイルは
 最大 680px､viewer で開いた写真は原寸) 起動からずっと積み上がり､数時間で GB 単位になって
 スクロールまで重くなる｡刈るのは `render` の頭で､
 `refresh_images` はフラグを立てるだけ — cache から消すには `&mut Window` が要り､

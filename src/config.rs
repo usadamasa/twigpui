@@ -59,6 +59,8 @@ pub(crate) struct Config {
     /// 1 日の Posts resource 数の予算 (#162､#18 の後継): 今日の Posts の
     /// resource 数の合計がこれに近づくか達すると､ヘッダの使用量行が
     /// warning/danger の色へ切り替わる — `usage::budget_status` を見よ｡
+    /// 達したら auto-refresh は次の UTC 深夜まで止まる
+    /// (`usage::budget_resets_at`)｡手動の reload は止めない｡
     /// 金額ではなく件数なのは意図的だ: `post_resource_price` と違い､
     /// こちらは比較する値が常にある (resource 数は常に判っている)｡
     /// 既定は [`DEFAULT_DAILY_POST_BUDGET`]｡
@@ -142,14 +144,12 @@ const MAX_RESULTS_RANGE: std::ops::RangeInclusive<u32> = 5..=100;
 /// 日付を合わせて更新する｡
 const DEFAULT_POST_RESOURCE_PRICE: f64 = 0.005;
 
-/// 1 日の Posts resource 数の既定予算: 1000 (#162)｡
+/// 1 日の Posts resource 数の既定予算: 200 (#162)｡
 ///
-/// 同日 dedup が効くので､定常で積むのは「その日に実際に増えた post 数」
-/// だけになる — list 1 本のタイムラインなら概ね 300〜700 / 日に収まる
-/// (`x-api-budget` skill を見よ)｡1000 なら 80% の警告 (800) が重い日に
-/// だけ立ち､鳴りっぱなしにはならない｡[`DEFAULT_POST_RESOURCE_PRICE`]
-/// と掛けると $5.00 / 日 が上限の目安になる｡
-const DEFAULT_DAILY_POST_BUDGET: u32 = 1000;
+/// [`DEFAULT_POST_RESOURCE_PRICE`] と掛けて 1 日 $1.00､毎日使って月 $30 が
+/// 目安になる｡auto-refresh はここで止まるので､警告の色ではなく上限だ
+/// (手動の reload は止めない)｡
+const DEFAULT_DAILY_POST_BUDGET: u32 = 200;
 /// 60 秒: X の endpoint ごとの厳しめな rate limit の窓に対してさえ､reload
 /// 1 回 (request 1 ないし 2 回) の窓あたり費用を余裕をもって上回りつつ､
 /// reload ボタンを押す人間に対しては反応良くいられる長さだ｡
@@ -185,24 +185,16 @@ const MIN_SYNC_INTERVAL_SECONDS: u32 = 900;
 /// 誤って留め置く代償は CLI コマンド 1 回､誤って通す代償は list そのものだ｡
 const DEFAULT_SYNC_PRUNE_LIMIT_PERCENT: u8 = 10;
 
-/// auto-refresh の poll と poll の間は 3 分 (#21)｡
+/// auto-refresh の poll と poll の間は 1 時間 (#21)｡
 ///
-/// timeline が理論上どれだけ新鮮でありうるかではなく､poll が実際に何を課金
-/// されるかから選んだ｡poll は先頭ページを読み直す —
-/// `GET /2/lists/:id/tweets` は `since_id` を取らないので､これより安い
-/// request は送りようが無い — そして読み取りは返ってきたリソース単位で課金
-/// され､UTC の 1 日以内で重複除去される｡だから定常状態では 1 日の poll の
-/// 費用はその日に本当に新しかった post の分になり､それはどう届こうとそれらを
-/// 読む費用そのものだ｡繰り返し課金されるのは UTC の深夜 0 時ごとに 1 回の
-/// 先頭ページだけで､それは `max_results` で頭打ちになる｡
+/// 以前は 3 分で､「同日 dedup があるので間隔は支出を動かさない」と考えて
+/// いた｡実測は違った: 2026-10-30 は 3 分間隔の 51 分で 303 件 (約 $1.5)､
+/// 1 回の poll が返す 20 件のほとんどが新着だった｡流れの速い list では
+/// poll の回数がそのまま支出になる｡
 ///
-/// そのため､この interval は出費のつまみではなく反応の良さのつまみになる｡
-/// 最初は 5 分だった｡#22 の一番上へ貼り付く follow が timeline を､ちらと
-/// 見るものではなく眺めるものに変え､3 分は､誰かが目をやるたびにウィンドウが
-/// request を送ることなく流れが生きて感じられる点だ｡詰めることで実際に使う
-/// のは request であって — この周期なら 1 日 480 回で､288 回から増える —
-/// リソースではない｡
-const DEFAULT_AUTO_REFRESH_INTERVAL_SECONDS: u32 = 180;
+/// 1 時間なら [`DEFAULT_DAILY_POST_BUDGET`] が poll 約 10 回ぶんになり､
+/// 日中を通して更新が続く｡
+const DEFAULT_AUTO_REFRESH_INTERVAL_SECONDS: u32 = 3_600;
 
 /// `config.toml` から読み込むファイルレベルの設定｡
 ///
@@ -628,9 +620,7 @@ fn resolve_write_pacing(
 /// [`DEFAULT_AUTO_REFRESH_INTERVAL_SECONDS`]｡
 /// `min_fetch_interval_seconds` を下回るものは拒否する｡
 ///
-/// 下限は金の話ではなく — poll がほぼ無料である理由は
-/// [`DEFAULT_AUTO_REFRESH_INTERVAL_SECONDS`] が説明する — loop がそもそも
-/// 動くかどうかの話だ｡どの poll も `ReloadTrigger::Polling` として
+/// 下限は金の話ではなく､loop がそもそも動くかどうかの話だ｡どの poll も `ReloadTrigger::Polling` として
 /// `ui::reload_policy::reload_gate` を通り､それは前回から
 /// `min_fetch_interval_seconds` 以内の fetch を拒否する｡その下限より短い
 /// 間隔にすれば､どの tick も何かを送る前に残らず拒否される: ウィンドウは
