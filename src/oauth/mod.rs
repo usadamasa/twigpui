@@ -42,7 +42,7 @@ pub(crate) fn unix_now() -> i64 {
 }
 
 fn agent() -> Agent {
-    // `x_api::client::XClient::new` の設定に倣う: 2xx でないステータスでも
+    // `x_api::client::XClient::with_bearer` の設定に倣う: 2xx でないステータスでも
     // body を自分で読み､token エンドポイント自身のエラーテキストをメッセージ
     // に載せる｡待ち時間はこのアプリの他のリクエストと同じく上限を設ける｡
     let config = Agent::config_builder()

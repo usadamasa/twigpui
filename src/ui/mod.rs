@@ -5370,11 +5370,15 @@ mod tests {
     /// テストで押さえてある｡
     #[gpui::test]
     fn toggling_a_source_restarts_the_auto_refresh_loop(cx: &mut gpui::TestAppContext) {
+        // どちらの source にもキャッシュを置く｡欠けていると
+        // `fill_missing_sources` が下の client で reload を始めてしまう｡
+        cache_home(&[]);
+        cache_list("9161", &["61"]);
         let (_window, timeline) =
             fixture_window(cx, fixture_with_lists(&["1"], &[("9161", "Rust")]));
         cx.update(|cx| {
             timeline.update(cx, |view, cx| {
-                view.client = Some(crate::x_api::XClient::new("token".to_string()));
+                view.client = Some(crate::x_api::XClient::offline());
                 view.config.auto_refresh = true;
                 view.toggle_source(&crate::cache::TimelineSource::List("9161".to_string()), cx);
             });

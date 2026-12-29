@@ -8,7 +8,7 @@
 
 // `use crate::ui::*` ではなく書き下す: 名指しする `ui` の import が
 // clippy の `wildcard_imports` が列挙できる程度に少ない｡
-use crate::ui::{Context, ThreadFetchState, TimelineView, cache, oauth};
+use crate::ui::{Context, ThreadFetchState, TimelineState, TimelineView, cache, oauth};
 
 impl TimelineView {
     /// 一つの reply のために "Show thread" のクレジットを使う (#12): 親の
@@ -57,11 +57,31 @@ impl TimelineView {
                     Ok(chain) => ThreadFetchState::Loaded(chain),
                     Err(error) => ThreadFetchState::Failed(format!("{error:#}").into()),
                 };
-                this.threads.insert(key.clone(), state);
-                this.thread_fetches.remove(&key);
-                cx.notify();
+                this.thread_arrived(&key, state, cx);
             });
         });
         self.thread_fetches.insert(fetch_key, task);
+    }
+
+    /// "Show thread" の結末 (`Loaded` か `Failed`) を `reply_post_id` の行へ置く｡
+    ///
+    /// [`Self::show_thread`] の task から切り出してあるのは､テストが client 無しで
+    /// 到着だけを起こせるようにするため｡
+    pub(in crate::ui) fn thread_arrived(
+        &mut self,
+        reply_post_id: &str,
+        state: ThreadFetchState,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.threads.insert(reply_post_id.to_string(), state);
+        self.thread_fetches.remove(reply_post_id);
+        // #307: thread のぶん行の高さが変わる｡行が画面の外に出ていると
+        // 誰も測り直さないので､ここで知らせる｡
+        if let TimelineState::Loaded(items) = &self.state
+            && let Some(ix) = items.iter().position(|item| item.id == reply_post_id)
+        {
+            self.list_scroll.remeasure(ix);
+        }
+        cx.notify();
     }
 }

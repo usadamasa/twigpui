@@ -76,7 +76,10 @@ CI の clippy はこれに `--features headless-shot` を足して feature の�
   `target/` を前提にしない。CI と `scripts/coverage.sh` は
   `CARGO_BUILD_BUILD_DIR` でこれを上書きしていて、理由は
   `.cargo/config.toml` のコメントにある。共有 build-dir は自動で掃除されないので、
-  溜まったらまとめて消す。
+  gpui の bump をマージした後に `cargo clean` で消す (消える範囲は同じコメントにある)。
+- **worktree を並列に撒く前にディスクを見る**: `df -h /` で空きを見て、10 GB 未満なら先に
+  `cargo clean --profile dev` で空ける。カバレッジの計測ビルド (`target/llvm-cov-target`) は共有 build-dir に
+  乗らず worktree ごとに出来るので、並列の作業を頼む brief には、計測が終わったら消す指示を入れる。
 - **lint はすべて `deny`**: `unsafe_code` は forbid。`warn` に下げると手元で通って CI だけが
   落ちるので、**レベルを下げて回避しない**。バイナリクレートなので公開項目は `pub(crate)`。
   例外は `crates/window-level` — `unsafe` を 1 か所に閉じ込めるための独立 crate で、
