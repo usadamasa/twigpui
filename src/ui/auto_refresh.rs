@@ -50,6 +50,7 @@ use super::{
     Activity, Context, Denial, Denied, Duration, TimelineView, activity, lane, log, oauth,
     rate_limit, usage,
 };
+use crate::paths::Paths;
 
 /// 読み手が始めた fetch がまだ飛んでいるとき､tick が次に見るまで待つ
 /// 長さ｡
@@ -167,6 +168,23 @@ pub(super) fn poll_due_at(situation: &Situation) -> i64 {
         .max(situation.resumed_at.unwrap_or(i64::MIN))
         .saturating_add(i64::from(situation.interval_seconds))
         .max(situation.budget_resets_at.unwrap_or(i64::MIN))
+}
+
+/// 今日の Posts の消費を `usage.json` から読み､予算を使い切っていれば
+/// それが戻る時刻を返す｡読めなければ止めない — 壊れた集計ファイルが
+/// 起動の失敗にならないのと同じ扱いだ｡
+fn budget_hold(paths: &Paths, daily_post_budget: u32, now: i64) -> Option<i64> {
+    let entries = usage::load_all(paths).ok()?;
+    let today = usage::posts_totals(&entries, now).today;
+    usage::budget_resets_at(today, daily_post_budget, now)
+}
+
+/// なぜ更新が来ないのかを後から追えるように､止まった瞬間に 1 行残す｡
+fn log_budget_pause(daily_post_budget: u32) {
+    log::info(&format!(
+        "auto-refresh is paused until the next UTC day: today's budget of \
+         {daily_post_budget} posts is spent"
+    ));
 }
 
 /// 失敗したポーリングを繰り返す意味があるか (#239)｡`Some` を返したら
@@ -290,20 +308,16 @@ impl TimelineView {
                 // `usage_totals` は最後の fetch の時点の写しで､UTC の深夜を
                 // またいでも前日の数のままなので､止まったきりになる｡
                 let usage_paths = paths.clone();
-                let (probed, entries) = cx
+                let (probed, budget_resets_at) = cx
                     .background_executor()
-                    .spawn(async move { (activity::probe(), usage::load_all(&usage_paths)) })
+                    .spawn(async move {
+                        let hold = budget_hold(&usage_paths, daily_post_budget, oauth::unix_now());
+                        (activity::probe(), hold)
+                    })
                     .await;
                 let now = oauth::unix_now();
-                let budget_resets_at = entries.ok().and_then(|entries| {
-                    let today = usage::posts_totals(&entries, now).today;
-                    usage::budget_resets_at(today, daily_post_budget, now)
-                });
                 if budget_resets_at.is_some() && !budget_was_spent {
-                    log::info(&format!(
-                        "auto-refresh is paused until the next UTC day: today's budget of \
-                         {daily_post_budget} posts is spent"
-                    ));
+                    log_budget_pause(daily_post_budget);
                 }
                 budget_was_spent = budget_resets_at.is_some();
                 let activity = presence.observe(probed, now, interval_seconds);
