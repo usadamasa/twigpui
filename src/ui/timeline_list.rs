@@ -181,6 +181,17 @@ impl TimelineList {
         self.anchor = Some(Anchor::Reveal(ix));
     }
 
+    /// `ix` の行の高さを次の描画で測り直す (#307)｡行の数も scroll 位置も変えない｡
+    ///
+    /// 見えている行は毎フレーム測り直されるが､画面の外の行は cache の高さの
+    /// ままになる｡中身が変わって高さが変わる行 (thread の到着) は､ここで
+    /// 知らせないと `offset` と `max_offset` が古い高さで数えられる｡
+    /// `remeasure_items` は測り直しの構えも戻すので､`measure_all` の前提
+    /// (全行の高さが分かっている) は次の描画で保たれる｡
+    pub(super) fn remeasure(&self, ix: usize) {
+        self.state.remeasure_items(ix..ix.saturating_add(1));
+    }
+
     /// `ix` の行が直近の描画で置かれた bounds｡viewport の上端より前の行と
     /// 測っていない行には `None`｡テストが行の高さを読むのに使う｡
     #[cfg(test)]
@@ -382,7 +393,8 @@ mod tests {
         // "Show thread" を押した直後: 2 行目は "Loading thread…" の高さで測られる｡
         cx.update(|cx| {
             timeline.update(cx, |view, cx| {
-                view.threads.insert("2".to_string(), crate::ui::ThreadFetchState::Loading);
+                view.threads
+                    .insert("2".to_string(), crate::ui::ThreadFetchState::Loading);
                 cx.notify();
             });
         });
@@ -398,7 +410,10 @@ mod tests {
         draw_until_parked(&mut visual, cx);
         let (top_item, before) = cx.update(|cx| {
             let view = timeline.read(cx);
-            (view.list_scroll.top_item(), f32::from(view.list_scroll.max_offset().y))
+            (
+                view.list_scroll.top_item(),
+                f32::from(view.list_scroll.max_offset().y),
+            )
         });
         assert!(
             top_item > 10,
