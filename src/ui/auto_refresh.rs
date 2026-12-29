@@ -180,11 +180,15 @@ fn budget_hold(paths: &Paths, daily_post_budget: u32, now: i64) -> Option<i64> {
 }
 
 /// なぜ更新が来ないのかを後から追えるように､止まった瞬間に 1 行残す｡
-fn log_budget_pause(daily_post_budget: u32) {
-    log::info(&format!(
-        "auto-refresh is paused until the next UTC day: today's budget of \
-         {daily_post_budget} posts is spent"
-    ));
+/// 止まっている間の起床では繰り返さない｡
+fn log_budget_pause(was_spent: &mut bool, resets_at: Option<i64>, daily_post_budget: u32) {
+    if resets_at.is_some() && !*was_spent {
+        log::info(&format!(
+            "auto-refresh is paused until the next UTC day: today's budget of \
+             {daily_post_budget} posts is spent"
+        ));
+    }
+    *was_spent = resets_at.is_some();
 }
 
 /// 失敗したポーリングを繰り返す意味があるか (#239)｡`Some` を返したら
@@ -316,10 +320,7 @@ impl TimelineView {
                     })
                     .await;
                 let now = oauth::unix_now();
-                if budget_resets_at.is_some() && !budget_was_spent {
-                    log_budget_pause(daily_post_budget);
-                }
-                budget_was_spent = budget_resets_at.is_some();
+                log_budget_pause(&mut budget_was_spent, budget_resets_at, daily_post_budget);
                 let activity = presence.observe(probed, now, interval_seconds);
 
                 // `Err` はウィンドウが消えたということで､このループが
