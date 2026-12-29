@@ -201,23 +201,7 @@ impl TimelineView {
                     .gap_3()
                     .ml_auto()
                     .when_some(next_refresh, |cluster, label| {
-                        cluster.child(
-                            div()
-                                .addressable("auto-refresh-countdown")
-                                // #156: HIG の "Keep actions with text
-                                // labels separate" — 記号 (reload) との
-                                // 間隔を帯の `gap_3` (12px) よりさらに
-                                // 広げる｡
-                                .mr_1()
-                                .text_size(theme::TEXT_META)
-                                .text_color(rgb(theme.text_tertiary))
-                                .cursor_pointer()
-                                .hover(|style| style.text_color(rgb(theme.text)))
-                                .child(label)
-                                .on_click(cx.listener(|this, _event, _window, cx| {
-                                    this.toggle_interval_picker(cx);
-                                })),
-                        )
+                        cluster.child(self.interval_trigger(label, cx))
                     })
                     .children(self.reload_cost_control())
                     // #282: NotAuthenticated / SigningIn のあいだ session

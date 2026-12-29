@@ -117,7 +117,7 @@ pub(crate) struct Fixture {
     /// しかない｡
     #[serde(default)]
     pub composer_open: bool,
-    /// 自動更新の間隔を選ぶ行を開いて起動するか ("Open")｡fixture の窓は
+    /// 自動更新の間隔のメニューを開いて起動するか ("Open")｡fixture の窓は
     /// クリックを合成できないので､開いた行の見た目を撮るにはこう宣言する｡
     #[serde(default)]
     pub interval_picker: crate::ui::interval_picker::IntervalPicker,

@@ -375,7 +375,7 @@ pub(crate) struct TimelineView {
     /// 止まった後) は `None`｡`last_reload_at` だけは写しではなく view の
     /// 値を読む: 手動 reload はループが次に起きるより先に期限を動かす｡
     refresh_situation: Option<Situation>,
-    /// 自動更新の間隔を選ぶ行が開いているか — [`interval_picker`] を見よ｡
+    /// 自動更新の間隔のメニューが開いているか — [`interval_picker`] を見よ｡
     interval_picker: interval_picker::IntervalPicker,
     /// footer のカウントダウンを刻む (#214) — [`countdown`] を見よ｡
     /// `cooldown_ticker` と同じ契約で､数えるものが無くなれば自分で終わる｡
@@ -4787,10 +4787,10 @@ mod tests {
         );
     }
 
-    /// footer のカウントダウンを押すと間隔の行が開き､選ぶとその間隔になって
-    /// 覚えられ､行は閉じる｡
+    /// footer のカウントダウンを押すと間隔のメニューが開き､外側を押せば何も
+    /// 変えずに閉じ､選ぶとその間隔になって覚えられて閉じる｡
     #[gpui::test]
-    fn the_refresh_countdown_opens_a_row_that_sets_the_interval(cx: &mut gpui::TestAppContext) {
+    fn the_refresh_countdown_opens_a_menu_that_sets_the_interval(cx: &mut gpui::TestAppContext) {
         let (mut visual, timeline) = drawn(cx, fixture_with(&["2", "1"], &[]));
         visual.update(|_window, cx| {
             timeline.update(cx, |view, _cx| {
@@ -4800,7 +4800,7 @@ mod tests {
         visual.update(|window, cx| {
             let _ = window.draw(cx);
         });
-        assert!(visual.debug_bounds("interval-row").is_none());
+        assert!(visual.debug_bounds("interval-menu").is_none());
 
         let countdown = visual
             .debug_bounds("auto-refresh-countdown")
@@ -4809,15 +4809,41 @@ mod tests {
         visual.update(|window, cx| {
             let _ = window.draw(cx);
         });
+        let menu = visual
+            .debug_bounds("interval-menu")
+            .expect("the countdown opens the menu");
+        let bar = visual
+            .debug_bounds("status-bar")
+            .expect("the footer is always shown");
+        assert!(menu.bottom() < bar.top(), "the menu covers the footer");
+        assert!(menu.top() > gpui::px(0.), "the menu leaves the window");
+
+        visual.simulate_click(
+            gpui::point(gpui::px(5.), gpui::px(5.)),
+            gpui::Modifiers::none(),
+        );
+        visual.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(visual.debug_bounds("interval-menu").is_none());
+        visual.update(|_window, cx| {
+            let remembered = timeline.read(cx).window_state.auto_refresh_interval_seconds;
+            assert_eq!(remembered, None, "dismissing the menu chooses nothing");
+        });
+
+        visual.simulate_click(countdown.center(), gpui::Modifiers::none());
+        visual.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
         let choice = visual
             .debug_bounds("interval-1800")
-            .expect("the open row offers 30 minutes");
+            .expect("the open menu offers 30 minutes");
         visual.simulate_click(choice.center(), gpui::Modifiers::none());
         visual.update(|window, cx| {
             let _ = window.draw(cx);
         });
 
-        assert!(visual.debug_bounds("interval-row").is_none());
+        assert!(visual.debug_bounds("interval-menu").is_none());
         visual.update(|_window, cx| {
             let view = timeline.read(cx);
             assert_eq!(view.config.auto_refresh_interval_seconds, 1_800);

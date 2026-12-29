@@ -170,7 +170,7 @@ export し直すのを覚えていなくても効くようにしたいなら､`
 保留分を届ける｡
 
 **間隔はウィンドウから変えられる｡** footer の "Auto-refresh in …" を押すと､3 分から
-3 時間までの選択肢が 1 時間あたりの最大額つきで並ぶ｡選んだ間隔は次の起動でも残り､
+3 時間までのプルダウンが 1 時間あたりの最大額つきで開く｡選んだ間隔は次の起動でも残り､
 `X_AUTO_REFRESH_INTERVAL_SECONDS` / `config.toml` より優先される｡設定の値へ戻すには
 state ディレクトリの `window.json` から `auto_refresh_interval_seconds` を消す｡
 

@@ -53,6 +53,9 @@ pub(crate) const OPEN_ICON: &str = "icons/arrow.up.right.square.svg";
 /// "Cancel" は文字のまま — 記号にするのはここだけ｡
 pub(crate) const DELETE_ICON: &str = "icons/trash.svg";
 
+/// 押すとプルダウンが開くことを示す記号｡macOS の pop-up button と同じ形｡
+pub(crate) const PULLDOWN_ICON: &str = "icons/chevron.up.chevron.down.svg";
+
 /// このバイナリに埋め込んだアイコンのすべて: 解決するパスと､その中身｡
 ///
 /// `load` と `list` の双方がこの 1 本を読む｡match の arm と `list` の
@@ -85,6 +88,10 @@ const ICONS: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/arrow.up.right.square.svg"),
     ),
     (DELETE_ICON, include_bytes!("../assets/icons/trash.svg")),
+    (
+        PULLDOWN_ICON,
+        include_bytes!("../assets/icons/chevron.up.chevron.down.svg"),
+    ),
 ];
 
 /// [`ICONS`] を提供する｡
@@ -149,9 +156,9 @@ mod tests {
         // が､ファイルのリネームや移動 (パス定数を変えずに include_bytes!
         // だけ差し替える等) は依然として静かに壊す｡件数も assert する —
         // `list()` が空を返しても `iter().all()` は空で通ってしまうため｡
-        assert_eq!(ICONS.len(), 8);
+        assert_eq!(ICONS.len(), 9);
         let names = Assets.list("icons").expect("listing icons cannot fail");
-        assert_eq!(names.len(), 8);
+        assert_eq!(names.len(), 9);
         for name in names {
             let bytes = Assets
                 .load(&name)
