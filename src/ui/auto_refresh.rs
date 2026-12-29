@@ -155,7 +155,9 @@ pub(super) fn next_tick(situation: &Situation, now: i64) -> Tick {
 /// 次のポーリングが期限を迎える時刻 — [`next_tick`] が `Poll` と答え
 /// 始める瞬間で､footer のカウントダウン (#214) が数えるのもこれだ｡
 ///
-/// 起点は `last_reload_at`､無ければ `started_at`｡どちらより後でも読み手が
+/// 起点は `last_reload_at` と `started_at` の遅いほう｡間隔を選び直すと
+/// ループが始め直すので､古い fetch から測ると短くした瞬間にポーリングを
+/// 買ってしまう｡どちらより後でも読み手が
 /// 戻ってきた時刻 (#204) が勝つ｡予算を使い切っていれば､それが戻る時刻
 /// より前には来ない｡規則の理由は [`next_tick`] の doc にある｡
 /// ここに切り出したのは､ループと footer が別々の計算を持つと､数字が 0 に
@@ -165,6 +167,7 @@ pub(super) fn poll_due_at(situation: &Situation) -> i64 {
     situation
         .last_reload_at
         .unwrap_or(situation.started_at)
+        .max(situation.started_at)
         .max(situation.resumed_at.unwrap_or(i64::MIN))
         .saturating_add(i64::from(situation.interval_seconds))
         .max(situation.budget_resets_at.unwrap_or(i64::MIN))
@@ -425,6 +428,16 @@ mod tests {
             resumed_at: None,
             budget_resets_at: None,
         }
+    }
+
+    // 間隔を短く選び直した直後のループ｡最後の fetch はとうに 1 間隔より前だが､
+    // 選んだこと自体がポーリングを買ってはならない｡
+    #[test]
+    fn a_restarted_loop_waits_a_full_interval_whatever_the_last_fetch_was() {
+        assert_eq!(
+            next_tick(&situation(Some(1_000), 9_000), 9_000),
+            Tick::Wait { until: 9_300 }
+        );
     }
 
     // --- 1 日の予算 ---

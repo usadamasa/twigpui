@@ -211,7 +211,12 @@ impl TimelineView {
                                 .mr_1()
                                 .text_size(theme::TEXT_META)
                                 .text_color(rgb(theme.text_tertiary))
-                                .child(label),
+                                .cursor_pointer()
+                                .hover(|style| style.text_color(rgb(theme.text)))
+                                .child(label)
+                                .on_click(cx.listener(|this, _event, _window, cx| {
+                                    this.toggle_interval_picker(cx);
+                                })),
                         )
                     })
                     .children(self.reload_cost_control())

@@ -144,6 +144,7 @@ impl TimelineView {
             sync_fade_task: None,
             auto_refresh: None,
             refresh_situation: None,
+            interval_picker: interval_picker::IntervalPicker::default(),
             countdown_ticker: None,
             pending: None,
             follow,
@@ -198,6 +199,12 @@ impl TimelineView {
         // `WindowOptions` に書かず､live も fixture もここを通る｡
         self.apply_translucency(window);
         self.apply_floating(window);
+        // ウィンドウから選んだ間隔は設定より後の意思表示なので､設定に勝つ｡
+        self.config.auto_refresh_interval_seconds = interval_picker::effective_interval(
+            self.window_state.auto_refresh_interval_seconds,
+            self.config.auto_refresh_interval_seconds,
+            self.config.min_fetch_interval_seconds,
+        );
         match startup {
             Startup::Live => self.start(cx),
             Startup::Fixture(fixture) => self.show_fixture(*fixture, cx),
@@ -282,7 +289,7 @@ impl TimelineView {
     /// 矩形の変更もトグルもここを通る｡トグルは 1 回きりの操作だが､debounce
     /// を挟んでも代償は 400ms 遅れて書かれることだけで､経路が 2 本になる
     /// より安い｡
-    fn persist_window_state(&mut self, cx: &mut Context<'_, Self>) {
+    pub(super) fn persist_window_state(&mut self, cx: &mut Context<'_, Self>) {
         let Some(path) = self.window_state_file.clone() else {
             return;
         };

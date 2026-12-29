@@ -169,6 +169,11 @@ export し直すのを覚えていなくても効くようにしたいなら､`
 `cargo run -- --fixture fixtures/timeline.json` が 5 秒後にフィクスチャの
 保留分を届ける｡
 
+**間隔はウィンドウから変えられる｡** footer の "Auto-refresh in …" を押すと､3 分から
+3 時間までの選択肢が 1 時間あたりの最大額つきで並ぶ｡選んだ間隔は次の起動でも残り､
+`X_AUTO_REFRESH_INTERVAL_SECONDS` / `config.toml` より優先される｡設定の値へ戻すには
+state ディレクトリの `window.json` から `auto_refresh_interval_seconds` を消す｡
+
 **ポーリングは 1 日の予算で止まる｡** 読み取りは返ってきた投稿ごとに課金され､UTC の
 1 日の中で重複が除かれる｡流れの速いリストでは 1 回が返す `X_MAX_RESULTS` 件の
 ほとんどが新着なので､ポーリングの回数がほぼそのまま支出になる (3 分間隔では 1 時間に

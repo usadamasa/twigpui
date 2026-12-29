@@ -30,6 +30,7 @@ mod fade;
 mod follow;
 // #188: `main` がキーバインドを登録するので､ここだけ crate へ開く｡
 pub(crate) mod image_viewer;
+mod interval_picker;
 mod lane;
 mod layout;
 mod list_sync;
@@ -373,6 +374,8 @@ pub(crate) struct TimelineView {
     /// 止まった後) は `None`｡`last_reload_at` だけは写しではなく view の
     /// 値を読む: 手動 reload はループが次に起きるより先に期限を動かす｡
     refresh_situation: Option<Situation>,
+    /// 自動更新の間隔を選ぶ行が開いているか — [`interval_picker`] を見よ｡
+    interval_picker: interval_picker::IntervalPicker,
     /// footer のカウントダウンを刻む (#214) — [`countdown`] を見よ｡
     /// `cooldown_ticker` と同じ契約で､数えるものが無くなれば自分で終わる｡
     countdown_ticker: Option<Task<()>>,
@@ -4780,6 +4783,48 @@ mod tests {
             countdown.right(),
             reload.left()
         );
+    }
+
+    /// footer のカウントダウンを押すと間隔の行が開き､選ぶとその間隔になって
+    /// 覚えられ､行は閉じる｡
+    #[gpui::test]
+    fn the_refresh_countdown_opens_a_row_that_sets_the_interval(cx: &mut gpui::TestAppContext) {
+        let (mut visual, timeline) = drawn(cx, fixture_with(&["2", "1"], &[]));
+        visual.update(|_window, cx| {
+            timeline.update(cx, |view, _cx| {
+                view.refresh_situation = Some(counting_situation());
+            });
+        });
+        visual.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert!(visual.debug_bounds("interval-row").is_none());
+
+        let countdown = visual
+            .debug_bounds("auto-refresh-countdown")
+            .expect("a counting loop has to reach the footer");
+        visual.simulate_click(countdown.center(), gpui::Modifiers::none());
+        visual.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        let choice = visual
+            .debug_bounds("interval-1800")
+            .expect("the open row offers 30 minutes");
+        visual.simulate_click(choice.center(), gpui::Modifiers::none());
+        visual.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+
+        assert!(visual.debug_bounds("interval-row").is_none());
+        visual.update(|_window, cx| {
+            let view = timeline.read(cx);
+            assert_eq!(view.config.auto_refresh_interval_seconds, 1_800);
+            assert_eq!(
+                view.window_state.auto_refresh_interval_seconds,
+                Some(1_800),
+                "the next launch has to find it"
+            );
+        });
     }
 
     /// [`footer_bounds_at`] の戻り値: 帯､usage､次の sync､auto-refresh の

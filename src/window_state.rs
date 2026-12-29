@@ -93,6 +93,10 @@ pub(crate) struct WindowState {
     /// 他のアプリの窓より上に留まる (macOS の floating level)｡
     #[serde(default)]
     pub float_on_top: bool,
+    /// ウィンドウから選んだ自動更新の間隔 (秒)｡一度も選んでいなければ `None`
+    /// で､設定の `auto_refresh_interval_seconds` を使う｡
+    #[serde(default)]
+    pub auto_refresh_interval_seconds: Option<u32>,
 }
 
 /// 覚えたウィンドウの状態を `path` から読み戻す｡
@@ -317,6 +321,7 @@ mod tests {
             bounds: Some(saved(120.0, 80.0, 560.0, 820.0)),
             translucent: true,
             float_on_top: true,
+            auto_refresh_interval_seconds: Some(1_800),
         };
         save(&path, &state).unwrap();
         assert_eq!(load(&path), state);
@@ -336,5 +341,6 @@ mod tests {
         assert_eq!(state.bounds, Some(saved(1.0, 2.0, 560.0, 820.0)));
         assert!(!state.translucent);
         assert!(!state.float_on_top);
+        assert_eq!(state.auto_refresh_interval_seconds, None);
     }
 }

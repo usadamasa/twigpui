@@ -366,6 +366,8 @@ impl Render for TimelineView {
             // #205: sync が今していることは footer の 1 段上｡`when_some` なので
             // 無いときは行そのものが無い｡高さ 0 の要素を置き続けるのではない｡
             .when_some(self.sync_row(bg_alpha), ParentElement::child)
+            // 自動更新の間隔を選ぶ行｡footer のカウントダウンを押した間だけ出る｡
+            .when_some(self.interval_row(bg_alpha, cx), ParentElement::child)
             // #95, #282: ステータスバー｡header は撤去され､累計の
             // リクエスト数も reload も auto-refresh のカウントダウンも
             // 住んでいるのはここだけだ｡
