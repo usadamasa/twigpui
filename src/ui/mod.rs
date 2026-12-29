@@ -30,7 +30,8 @@ mod fade;
 mod follow;
 // #188: `main` がキーバインドを登録するので､ここだけ crate へ開く｡
 pub(crate) mod image_viewer;
-mod interval_picker;
+// `fixture` が開いた状態を名指すので､ここだけ crate へ開く｡
+pub(crate) mod interval_picker;
 mod lane;
 mod layout;
 mod list_sync;
@@ -2328,6 +2329,7 @@ mod tests {
             translucent: false,
             float_on_top: false,
             composer_open: false,
+            interval_picker: super::interval_picker::IntervalPicker::Closed,
         }
     }
 

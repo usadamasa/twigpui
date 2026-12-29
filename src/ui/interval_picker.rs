@@ -9,6 +9,7 @@
 //! (`daily_post_budget`) は間隔を変えても動かない｡
 
 use gpui::{AnyElement, Context, div, prelude::*, rgb, rgba};
+use serde::{Deserialize, Serialize};
 
 use super::render::Addressable;
 use super::{ReloadNotice, TimelineView, countdown, oauth};
@@ -18,8 +19,8 @@ use crate::{theme, usage};
 const CHOICES: [u32; 5] = [180, 600, 1_800, 3_600, 10_800];
 
 /// 間隔の行が開いているか｡
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum IntervalPicker {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+pub(crate) enum IntervalPicker {
     #[default]
     Closed,
     Open,

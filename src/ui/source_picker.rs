@@ -819,6 +819,7 @@ mod tests {
             translucent: false,
             float_on_top: false,
             composer_open: false,
+            interval_picker: crate::ui::interval_picker::IntervalPicker::Closed,
         };
         assert_eq!(
             saved_selection_for(&Startup::Fixture(Box::new(fixture)), &paths),

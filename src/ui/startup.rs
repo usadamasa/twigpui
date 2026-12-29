@@ -508,6 +508,7 @@ impl TimelineView {
         if let Some(sync) = fixture.sync {
             self.show_fixture_sync(&sync, cx);
         }
+        self.interval_picker = fixture.interval_picker;
         // #214: footer のカウントダウン｡本物のウィンドウならループが
         // 最初の起床で写すものを､ループの無い (client の無い) fixture では
         // 開いた時刻を起点にして置く｡footer はこれを本物と同じ関数で読む
