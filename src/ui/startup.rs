@@ -181,9 +181,6 @@ impl TimelineView {
             selected: None,
             focus_handle: cx.focus_handle(),
         };
-        // #118: 何よりも先に｡最初のフレームから focus の経路に空のものでは
-        // なく timeline が乗るようにするため｡
-        window.focus(&this.focus_handle, cx);
         this.finish_startup(startup, window, cx);
         this
     }
@@ -196,6 +193,9 @@ impl TimelineView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        // #118: 何よりも先に｡最初のフレームから focus の経路に空のものでは
+        // なく timeline が乗るようにするため｡
+        window.focus(&self.focus_handle, cx);
         // #267: 前回のトグルを platform の window へ効かせる｡`main` は
         // `WindowOptions` に書かず､live も fixture もここを通る｡
         self.apply_translucency(window);
