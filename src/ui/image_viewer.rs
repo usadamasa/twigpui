@@ -183,6 +183,32 @@ pub(in crate::ui) struct FullSizePhotos {
     pub(in crate::ui) failed: HashSet<String>,
     /// 進行中の取得｡URL ごとに 1 つで､同じ写真を二重に取りにいかない｡
     pub(in crate::ui) fetches: HashMap<String, Task<()>>,
+    /// 開いている viewer (#303)｡弱い handle なので､閉じた viewer は
+    /// [`Self::held_by_viewers`] が次に呼ばれたときに外れる｡
+    viewers: Vec<gpui::WeakEntity<ImageViewer>>,
+}
+
+impl FullSizePhotos {
+    /// 開いている viewer が持つ写真の URL (#303)｡
+    ///
+    /// `prune_images` はこれを 500 件の窓の外でも残す｡刈ると､viewer を
+    /// 開いたまま post が窓から流れ出たときに写真が "Loading…" へ戻る｡
+    /// viewer を閉じた後は､timeline が次に変わったときの刈り取りで消える｡
+    pub(in crate::ui) fn held_by_viewers(&mut self, cx: &App) -> HashSet<String> {
+        self.viewers.retain(|viewer| viewer.upgrade().is_some());
+        self.viewers
+            .iter()
+            .filter_map(gpui::WeakEntity::upgrade)
+            .flat_map(|viewer| {
+                viewer
+                    .read(cx)
+                    .photos
+                    .iter()
+                    .map(|photo| photo.url.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
 }
 
 /// 1 つの post の写真を 1 枚ずつ見せるウィンドウ (#188)｡
@@ -238,6 +264,9 @@ impl ImageViewer {
         };
         window.focus(&this.focus_handle, cx);
         this.fetch_current(cx);
+        // #303: 開いている間は `prune_images` に写真を刈らせない｡
+        let viewer = cx.weak_entity();
+        timeline.update(cx, |timeline, _cx| timeline.full_size.viewers.push(viewer));
         this
     }
 
@@ -836,6 +865,73 @@ mod tests {
         assert!(
             visual.debug_bounds("image-viewer-notice").is_some(),
             "with no timeline to read, the viewer says so instead of panicking"
+        );
+    }
+
+    /// #303: viewer を開いたまま post が 500 件の窓から外れても､写真は
+    /// "Loading…" へ戻らない｡閉じた後は次の刈り取りで消える｡
+    #[gpui::test]
+    fn a_photo_stays_while_its_viewer_is_open(cx: &mut gpui::TestAppContext) {
+        use crate::ui::tests::item_with_media;
+
+        let (window, timeline) = fixture_window(cx, fixture_with(&["1"], &[]));
+        let mut behind = gpui::VisualTestContext::from_window(window.into(), cx);
+        cx.update(|cx| {
+            super::open(&timeline, vec![photo("media/kept.png", 800, 600)], 0, cx);
+        });
+        let viewer = viewer_window(cx);
+        let mut visual = gpui::VisualTestContext::from_window(viewer.into(), cx);
+        draw_until_parked(&mut visual, cx);
+
+        // 原寸が届いた後で､timeline がその post を含まない一覧に変わる｡
+        let arrived = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/AppIcon.png");
+        let leave_the_window = |cx: &mut gpui::App| {
+            timeline.update(cx, |view, cx| {
+                view.state =
+                    TimelineState::Loaded(vec![item_with_media("2", &[("media/x.png", 100, 100)])]);
+                view.refresh_images(cx);
+                cx.notify();
+            });
+        };
+        cx.update(|cx| {
+            timeline.update(cx, |view, _cx| {
+                view.full_size
+                    .paths
+                    .insert("media/kept.png".to_string(), arrived.clone());
+            });
+            leave_the_window(cx);
+        });
+        for _ in 0..2 {
+            draw_until_parked(&mut behind, cx);
+        }
+        assert!(
+            cx.update(|cx| timeline
+                .read(cx)
+                .full_size
+                .paths
+                .contains_key("media/kept.png")),
+            "the open viewer keeps its photo out of the pruning"
+        );
+        assert_eq!(
+            viewer_notice(viewer, cx),
+            None,
+            "so the viewer still shows the photo"
+        );
+
+        // viewer を閉じると､次に timeline が変わったときに刈られる｡
+        visual.update(|window, _cx| window.remove_window());
+        cx.run_until_parked();
+        cx.update(leave_the_window);
+        for _ in 0..2 {
+            draw_until_parked(&mut behind, cx);
+        }
+        assert!(
+            cx.update(|cx| !timeline
+                .read(cx)
+                .full_size
+                .paths
+                .contains_key("media/kept.png")),
+            "once the viewer is closed the photo is pruned like any other"
         );
     }
 

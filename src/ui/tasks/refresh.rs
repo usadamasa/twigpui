@@ -268,6 +268,8 @@ impl TimelineView {
         self.images_sync = ImageCacheSync::Fresh;
         let avatars: HashSet<&str> = avatar_urls(items).collect();
         let media: HashSet<&str> = media_urls(items).collect();
+        // #303: 開いている viewer の写真は､post が窓から外れても残す｡
+        let held = self.full_size.held_by_viewers(cx);
 
         let mut dropped: Vec<PathBuf> = self
             .avatar_paths
@@ -282,13 +284,13 @@ impl TimelineView {
         dropped.extend(
             self.full_size
                 .paths
-                .extract_if(|url, _| !media.contains(url.as_str()))
+                .extract_if(|url, _| !media.contains(url.as_str()) && !held.contains(url))
                 .map(|(_, path)| path),
         );
         self.media_failed.retain(|url| media.contains(url.as_str()));
         self.full_size
             .failed
-            .retain(|url| media.contains(url.as_str()));
+            .retain(|url| media.contains(url.as_str()) || held.contains(url));
         if dropped.is_empty() {
             return;
         }
