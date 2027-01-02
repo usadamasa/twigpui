@@ -57,9 +57,9 @@ pub(super) use post::{
 /// 一つの要素に､gpui とテストの双方が使える名前を一つ与える｡
 ///
 /// これは accessibility ではなく *テスト* のための addressability だ｡
-/// gpui 0.2.2 は accessibility tree をまったく持たない — AccessKit も
-/// role も無く､X というボタンがどこにあるかをウィンドウへ尋ねる手段も
-/// 無い — のでここから screen reader へ届くものは何も無く､ARIA 相当と
+/// gpui 0.3.0 は AccessKit の accessibility tree を持ち､要素に `role` と
+/// `aria_label` を付けられる｡twigpui はまだそれを配線していない (#293 で
+/// 見送った) ので､ここから screen reader へ届くものは何も無く､ARIA 相当と
 /// 呼ぶのは大幅に言い過ぎになる｡
 ///
 /// crate が実際に持っているのは `debug_selector` で､テストが引ける名前

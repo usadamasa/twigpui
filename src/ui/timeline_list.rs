@@ -348,9 +348,8 @@ mod tests {
 
     /// #301: 500 行を持っていても組むのは viewport に入る行だけ｡
     ///
-    /// `debug_bounds` は一度描いた名前を消せないが､一度も描いていない名前
-    /// には `None` を答える — 末尾の行が `None` なら､その行の要素は組まれて
-    /// いない｡先頭の行は同じ frame で組まれているので､「何も描いていない」
+    /// `debug_bounds` は今のフレームで描いていない名前に `None` を答える
+    /// (#293) — 末尾の行が `None` なら､その行の要素は組まれていない｡先頭の行は同じ frame で組まれているので､「何も描いていない」
     /// を「組まなかった」と読み違えることはない｡
     #[gpui::test]
     fn only_the_rows_in_the_viewport_are_built(cx: &mut gpui::TestAppContext) {
