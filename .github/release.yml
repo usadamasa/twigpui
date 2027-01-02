@@ -1,0 +1,25 @@
+# GitHub Release の自動生成 note を、PR の種類のラベルで分ける。
+# PR のラベルは pr-labels workflow が closing issue から写す。1 つの PR は上から最初に当たった category に入る
+changelog:
+  categories:
+    - title: Features
+      labels:
+        - enhancement
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Refactoring
+      labels:
+        - refactor
+        - investigation
+    - title: Documentation
+      labels:
+        - documentation
+    - title: Dependencies
+      labels:
+        - dependencies
+        - github_actions
+        - rust
+    - title: Other
+      labels:
+        - "*"

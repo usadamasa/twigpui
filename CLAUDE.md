@@ -14,6 +14,11 @@ macOS 専用、開発用途のみ。他プラットフォームは考慮しな�
 - 優先度は適宜判断する。プロジェクトで管理してもよい。
 - #4 の「指示」セクションは更新してはならない。
 
+## PR のラベル
+
+- PR の本文に、閉じる issue を `Closes #N` で 1 行ずつ書く。pr-labels workflow が issue の種類と area のラベルを PR へ写す。
+- issue を閉じない PR は、`gh pr create --label` で種類と area のラベルを付けて作る。選び方は `github-ops:labeling-github-issues` skill。
+
 ## 開発ポリシー
 
 ### 開発体験の改善は優先度キューに並べず、随時やる
