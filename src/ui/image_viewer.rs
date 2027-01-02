@@ -946,10 +946,12 @@ mod tests {
             None,
             "the image that arrived replaces the notice"
         );
-        // 「文言が消えた」を `debug_bounds` では見ない｡あれはフレームを
-        // またいで溜まるので､前のフレームの bounds が残る (`ui::tests` の
-        // `laid_out` の doc がすでに言っているとおり)｡消えたことは
-        // `notice` が `None` を返すことで見る｡
+        // 文言が消えたことは `notice` の `None` に加えて `debug_bounds` でも
+        // 見る｡gpui 0.3.0 は描かれなくなった名前を次のフレームで落とす (#293)｡
+        assert!(
+            visual.debug_bounds("image-viewer-notice").is_none(),
+            "the notice is no longer laid out"
+        );
         assert!(
             visual.debug_bounds("image-viewer-image").is_some(),
             "and the image is laid out"

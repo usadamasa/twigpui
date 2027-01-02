@@ -3265,9 +3265,8 @@ mod tests {
             let _ = window.draw(cx);
         });
 
-        // `debug_bounds` では「無い」を言えない — gpui の `Frame::clear` は
-        // その map を空けないので､一度描いた名前は消えた後も残る｡代わりに
-        // 要素を組む側に尋ねる｡
+        // 消えたことは要素を組む側に尋ねる｡gpui 0.3.0 では `debug_bounds` の
+        // `None` でも見られる (#293) が､ここは「木から外れた」ことまで言う｡
         cx.update(|cx| {
             timeline.update(cx, |view, cx| {
                 assert_eq!(view.unseen, 0, "the glide has finished");
@@ -5823,15 +5822,10 @@ mod tests {
     /// のあとに status が動いていないことで､`start_sync` は必ず status を
     /// 書き換える (資格情報の無いこのウィンドウでは gate へ)｡
     ///
-    /// 閉じたことは `debug_bounds` では見られない｡gpui 0.2.2 の
-    /// `Frame::clear` はあの map を消さないので､一度描かれた名前は最後の
-    /// bounds を返し続ける｡言えるのは「一度も描かれていない」までなので､
-    /// 閉じたことは `pending_sync` で見る｡footer に入口が無いことは､まさに
-    /// その「一度も描かれていない」で見る｡
-    ///
-    /// 下の `a_stopped_sync_opens_a_dialog_that_offers_no_way_to_spend` が
-    /// `sync-confirm` の `None` を見られるのは､あちらのウィンドウがそのボタンを
-    /// 一度も描いていないから｡
+    /// 閉じたことは `pending_sync` と `debug_bounds` の両方で見る (#293)｡
+    /// gpui 0.3.0 の `Frame::clear` は `debug_bounds` の map も空けるので､
+    /// 描かれなくなった名前は次のフレームで `None` に戻る｡gpui 0.2.2 は
+    /// 空けず､一度描かれた名前が最後の bounds を返し続けていた｡
     #[gpui::test]
     fn the_menu_opens_the_dialog_and_cancel_closes_it_without_spending(
         cx: &mut gpui::TestAppContext,
@@ -5869,6 +5863,10 @@ mod tests {
             let _ = window.draw(cx);
         });
 
+        assert!(
+            visual.debug_bounds("sync-dialog").is_none(),
+            "a dialog that is no longer drawn leaves no bounds behind"
+        );
         cx.update(|cx| {
             timeline.update(cx, |view, _cx| {
                 assert!(
